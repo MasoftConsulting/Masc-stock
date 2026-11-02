@@ -64,7 +64,12 @@ export function statutStock(quantite: number, seuil: number): StatutStock {
 
 /* --------------------------------------------------------------- mouvements */
 
-export type TypeMouvement = "entree" | "sortie" | "ajustement";
+export type TypeMouvement =
+  | "entree"
+  | "sortie"
+  | "ajustement"
+  | "consommation"
+  | "reprise";
 
 export type Mouvement = {
   id: string;
@@ -93,11 +98,13 @@ export type Nature = {
   libelle: string;
   symbole: string;
   ton: "jade" | "amber" | "neutre";
-  /** Variation du stock (+ entrée, − sortie). */
+  /** Variation du stock (+ entrée, − sortie). 0 pour les mouvements client. */
   delta: number;
 };
 
-export function natureMouvement(m: Pick<Mouvement, "type" | "quantite" | "annulation_de">): Nature {
+export function natureMouvement(
+  m: Pick<Mouvement, "type" | "quantite" | "annulation_de">,
+): Nature {
   if (m.annulation_de) {
     return { libelle: "Annulation", symbole: "↺", ton: "neutre", delta: m.quantite };
   }
@@ -106,6 +113,12 @@ export function natureMouvement(m: Pick<Mouvement, "type" | "quantite" | "annula
   }
   if (m.type === "sortie") {
     return { libelle: "Sortie", symbole: "↓", ton: "amber", delta: -m.quantite };
+  }
+  if (m.type === "consommation") {
+    return { libelle: "Consommation client", symbole: "🍽", ton: "amber", delta: 0 };
+  }
+  if (m.type === "reprise") {
+    return { libelle: "Reprise client", symbole: "↩", ton: "jade", delta: 0 };
   }
   return { libelle: "Ajustement", symbole: "⚙", ton: "neutre", delta: m.quantite };
 }
@@ -151,6 +164,13 @@ export type LigneFicheClient = {
   derniere_livraison: string;
 };
 
+/** Ligne de fiche client enrichie avec le solde actuel chez le client. */
+export type LigneFicheClientAvecSolde = LigneFicheClient & {
+  solde_actuel: number;
+  quantite_consommee: number;
+  quantite_reprise: number;
+};
+
 /* --------------------------------------------------------------- équipements */
 
 export type Equipement = {
@@ -181,6 +201,8 @@ export type BonLivraison = {
   emis_par: string;
   signature_client: string | null;
   statut: string;
+  archive_le: string | null;
+  archive_motif: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -208,6 +230,37 @@ export type Contact = {
   updated_at: string;
 };
 
+/* -------------------------------------------------------------- inventaires client */
+
+export type InventaireClient = {
+  id: string;
+  client_id: string;
+  date_inventaire: string;
+  note: string | null;
+  created_at: string;
+};
+
+export type LigneInventaireClient = {
+  id: string;
+  inventaire_id: string;
+  produit_id: string;
+  quantite_theorique: number;
+  quantite_comptee: number;
+  ecart: number;
+};
+
+/** Solde d'un produit chez un client (pour le formulaire d'inventaire). */
+export type SoldeClientProduit = {
+  produit_id: string;
+  reference: string;
+  nom: string;
+  categorie_nom: string | null;
+  quantite_livree: number;
+  quantite_consommee: number;
+  quantite_reprise: number;
+  solde: number;
+};
+
 /* ----------------------------------------------------------------- journal */
 
 /**
@@ -215,15 +268,16 @@ export type Contact = {
  * Compatible avec la table `journal` existante (partagée entre apps MASC).
  */
 export type ActionJournal =
-  | "bl.creation" | "bl.modification" | "bl.suppression"
+  | "bl.creation" | "bl.modification" | "bl.suppression" | "bl.archivage" | "bl.restauration"
   | "produit.creation" | "produit.modification" | "produit.bascule" | "produit.suppression"
   | "categorie.creation" | "categorie.modification" | "categorie.bascule" | "categorie.suppression"
-  | "mouvement.entree" | "mouvement.sortie" | "mouvement.inventaire" | "mouvement.annulation";
+  | "mouvement.entree" | "mouvement.sortie" | "mouvement.inventaire" | "mouvement.annulation"
+  | "inventaire_client.creation";
 
 export type EntreeJournal = {
   id: string;
   created_at: string;
-  action: string;                       // text libre côté DB (on caste en ActionJournal à la lecture)
+  action: string;
   table_cible: string | null;
   ligne_id: string | null;
   acteur_id: string | null;
@@ -237,32 +291,36 @@ export function libelleAction(action: string): {
   ton: "jade" | "amber" | "rouille" | "neutre";
 } {
   switch (action) {
-    case "bl.creation":              return { libelle: "Création d'un bon de livraison", ton: "jade" };
-    case "bl.modification":          return { libelle: "Modification d'un bon de livraison", ton: "amber" };
-    case "bl.suppression":           return { libelle: "Suppression d'un bon de livraison", ton: "rouille" };
-    case "produit.creation":         return { libelle: "Création d'un produit", ton: "jade" };
-    case "produit.modification":     return { libelle: "Modification d'un produit", ton: "amber" };
-    case "produit.bascule":          return { libelle: "Changement de statut d'un produit", ton: "neutre" };
-    case "produit.suppression":      return { libelle: "Suppression d'un produit", ton: "rouille" };
-    case "categorie.creation":       return { libelle: "Création d'une catégorie", ton: "jade" };
-    case "categorie.modification":   return { libelle: "Modification d'une catégorie", ton: "amber" };
-    case "categorie.bascule":        return { libelle: "Changement de statut d'une catégorie", ton: "neutre" };
-    case "categorie.suppression":    return { libelle: "Suppression d'une catégorie", ton: "rouille" };
-    case "mouvement.entree":         return { libelle: "Entrée de stock", ton: "jade" };
-    case "mouvement.sortie":         return { libelle: "Sortie de stock", ton: "amber" };
-    case "mouvement.inventaire":     return { libelle: "Inventaire validé", ton: "neutre" };
-    case "mouvement.annulation":     return { libelle: "Annulation de mouvement", ton: "rouille" };
-    default:                         return { libelle: action, ton: "neutre" };
+    case "bl.creation":                 return { libelle: "Création d'un bon de livraison", ton: "jade" };
+    case "bl.modification":             return { libelle: "Modification d'un bon de livraison", ton: "amber" };
+    case "bl.suppression":              return { libelle: "Suppression d'un bon de livraison", ton: "rouille" };
+    case "bl.archivage":                return { libelle: "Archivage d'un bon de livraison", ton: "rouille" };
+    case "bl.restauration":             return { libelle: "Restauration d'un bon de livraison", ton: "jade" };
+    case "produit.creation":            return { libelle: "Création d'un produit", ton: "jade" };
+    case "produit.modification":        return { libelle: "Modification d'un produit", ton: "amber" };
+    case "produit.bascule":             return { libelle: "Changement de statut d'un produit", ton: "neutre" };
+    case "produit.suppression":         return { libelle: "Suppression d'un produit", ton: "rouille" };
+    case "categorie.creation":          return { libelle: "Création d'une catégorie", ton: "jade" };
+    case "categorie.modification":      return { libelle: "Modification d'une catégorie", ton: "amber" };
+    case "categorie.bascule":           return { libelle: "Changement de statut d'une catégorie", ton: "neutre" };
+    case "categorie.suppression":       return { libelle: "Suppression d'une catégorie", ton: "rouille" };
+    case "mouvement.entree":            return { libelle: "Entrée de stock", ton: "jade" };
+    case "mouvement.sortie":            return { libelle: "Sortie de stock", ton: "amber" };
+    case "mouvement.inventaire":        return { libelle: "Inventaire stock validé", ton: "neutre" };
+    case "mouvement.annulation":        return { libelle: "Annulation de mouvement", ton: "rouille" };
+    case "inventaire_client.creation":  return { libelle: "Inventaire client validé", ton: "jade" };
+    default:                            return { libelle: action, ton: "neutre" };
   }
 }
 
 /** Libellé humain pour une `table_cible`. */
 export function libelleTableCible(table: string | null): string {
   switch (table) {
-    case "bons_livraison": return "Bon de livraison";
-    case "produits":       return "Produit";
-    case "categories":     return "Catégorie";
-    case "mouvements":     return "Mouvement";
-    default:               return table ?? "—";
+    case "bons_livraison":     return "Bon de livraison";
+    case "produits":           return "Produit";
+    case "categories":         return "Catégorie";
+    case "mouvements":         return "Mouvement";
+    case "inventaires_client": return "Inventaire client";
+    default:                   return table ?? "—";
   }
 }

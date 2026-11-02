@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Reveler } from "@/components/reveler";
 import { lireBonLivraison } from "@/lib/bons-livraison";
 import { listerClients } from "@/lib/clients";
 import { listerProduitsComplet } from "@/lib/produits";
 import { listerContacts } from "@/lib/contacts";
 import { listerEquipements } from "@/lib/equipements";
+import { formaterDate } from "@/lib/format";
 import { FormulaireBL } from "../../nouveau/formulaire-bl";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +27,44 @@ export default async function PageModifierBL({
   ]);
 
   if (!bl) notFound();
+
+  // ⚠️ Garde-fou : on refuse l'édition d'un BL archivé
+  if (bl.archive_le) {
+    return (
+      <Reveler>
+        <header className="pt-8 md:pt-14">
+          <h1 className="font-display text-[2.4rem] font-semibold tracking-[-0.045em]">
+            BL archivé<br />
+            <span className="text-ink-faint">{bl.numero}</span>
+          </h1>
+        </header>
+        <div className="mt-8 rounded-2xl bg-amber/10 px-5 py-4 text-[0.9rem] text-amber">
+          <p className="font-medium">Ce bon de livraison est archivé.</p>
+          <p className="mt-1 text-[0.85rem]">
+            Archivé le {formaterDate(bl.archive_le)}
+            {bl.archive_motif && ` · Motif : « ${bl.archive_motif} »`}
+          </p>
+          <p className="mt-3 text-[0.85rem]">
+            Pour le modifier, restaurez-le d'abord depuis la liste des livraisons.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Link
+              href="/livraisons?vue=archives"
+              className="rounded-full bg-ink px-5 py-2.5 text-[0.85rem] font-medium text-white hover:bg-navy-deep"
+            >
+              Voir les archives
+            </Link>
+            <Link
+              href={`/impression/bl/${bl.id}`}
+              className="rounded-full bg-ink/5 px-5 py-2.5 text-[0.85rem] font-medium text-ink hover:bg-ink/10"
+            >
+              Consulter le BL
+            </Link>
+          </div>
+        </div>
+      </Reveler>
+    );
+  }
 
   const produitsDispo = produits.filter((p) => p.actif);
 

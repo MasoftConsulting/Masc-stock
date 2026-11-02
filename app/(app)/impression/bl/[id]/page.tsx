@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { lireBonLivraison } from "@/lib/bons-livraison";
 import { formaterDate } from "@/lib/format";
 import { equipementCompatible } from "@/lib/compatibilite";
 import { BarreOutilsImpression } from "@/components/barre-outils-impression";
+import { BoutonRestaurerBL } from "../../../livraisons/bouton-restaurer";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +42,37 @@ export default async function PageImpressionBL({
   return (
     <div className="min-h-screen bg-gray-100 print:bg-white print:min-h-0">
       <BarreOutilsImpression retour={`/livraisons`} titre={`BL ${bl.numero}`} />
+
+      {/* Bandeau d'archivage — écran uniquement (print:hidden) */}
+      {bl.archive_le && (
+        <div className="mx-auto mt-4 w-[210mm] max-w-[calc(100%-2rem)] rounded-2xl border border-amber/30 bg-amber/10 px-5 py-4 print:hidden">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-[1rem] font-semibold text-amber">
+                ⚠️ Ce bon de livraison est archivé
+              </p>
+              <p className="mt-1 text-[0.85rem] text-ink">
+                Archivé le <strong>{formaterDate(bl.archive_le)}</strong>
+                {bl.archive_motif && (
+                  <> · Motif : <span className="italic">« {bl.archive_motif} »</span></>
+                )}
+              </p>
+              <p className="mt-1 text-[0.78rem] text-ink-faint">
+                Le stock correspondant a été remis à jour. Ce BL n'apparaît plus dans la liste active.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <BoutonRestaurerBL id={bl.id} />
+              <Link
+                href="/livraisons?vue=archives"
+                className="rounded-full bg-ink/5 px-4 py-2 text-[0.82rem] font-medium text-ink transition-colors hover:bg-ink/10"
+              >
+                Voir les archives
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Conteneur A4 */}
       <div className="mx-auto my-8 w-[210mm] min-h-[297mm] bg-white p-[15mm] shadow-xl print:m-0 print:w-[210mm] print:h-[297mm] print:min-h-0 print:shadow-none print:p-[15mm] print:box-border print:flex print:flex-col print:overflow-hidden">

@@ -14,6 +14,12 @@ import {
 
 export type ActiviteType = { nb_mouvements: number; unites: number };
 
+/**
+ * Types de mouvement qui affectent **ton** stock (MA SOFT).
+ * Exclut `consommation` et `reprise`, qui concernent le stock chez le client.
+ */
+type TypeMouvementStock = Extract<TypeMouvement, "entree" | "sortie" | "ajustement">;
+
 export type TableauDeBord = {
   periode: Periode;
   produits: {
@@ -24,7 +30,7 @@ export type TableauDeBord = {
   };
   /** Produits actifs en rupture puis sous le seuil, les plus critiques d'abord. */
   alertes: ProduitAvecStock[];
-  activite: Record<TypeMouvement, ActiviteType>;
+  activite: Record<TypeMouvementStock, ActiviteType>;
   meilleursClients: ClientAvecResume[];
   derniersMouvements: MouvementAvecDetails[];
 };
@@ -33,17 +39,26 @@ const VIDE: ActiviteType = { nb_mouvements: 0, unites: 0 };
 
 async function syntheseMouvements(
   periode: Periode,
-): Promise<Record<TypeMouvement, ActiviteType>> {
+): Promise<Record<TypeMouvementStock, ActiviteType>> {
   const { data, error } = await clientSupabase().rpc("synthese_mouvements", {
     p_du: periode.du,
     p_au: periode.au,
   });
   if (error) echecLecture("tableau-de-bord/mouvements", error);
 
-  const activite = { entree: VIDE, sortie: VIDE, ajustement: VIDE };
+  const activite: Record<TypeMouvementStock, ActiviteType> = {
+    entree: VIDE,
+    sortie: VIDE,
+    ajustement: VIDE,
+  };
+
   for (const l of data as ({ type: TypeMouvement } & ActiviteType)[]) {
-    activite[l.type] = { nb_mouvements: l.nb_mouvements, unites: l.unites };
+    // On ignore les mouvements liés au stock client (consommation / reprise)
+    if (l.type === "entree" || l.type === "sortie" || l.type === "ajustement") {
+      activite[l.type] = { nb_mouvements: l.nb_mouvements, unites: l.unites };
+    }
   }
+
   return activite;
 }
 

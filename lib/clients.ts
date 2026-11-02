@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { clientSupabase, echecLecture, tablesPartagees } from "./supabase";
 import { listerMouvements } from "./mouvements";
+import { soldesClient } from "./inventaires-client";
 import type { Periode } from "./periode";
 import type {
   Client,
@@ -9,6 +10,7 @@ import type {
   LigneFicheClient,
   MouvementAvecDetails,
   ResumeLivraisons,
+  SoldeClientProduit,
 } from "./types-stock";
 
 export type { Client, ClientAvecResume, LigneFicheClient };
@@ -80,6 +82,7 @@ export type FicheClient = {
   client: Client;
   periode: Periode;
   lignes: LigneFicheClient[];
+  soldes: SoldeClientProduit[];
   livraisons: MouvementAvecDetails[];
   /** Vrai si le détail a été tronqué (la synthèse par produit reste exacte). */
   livraisonsTronquees: boolean;
@@ -96,7 +99,7 @@ export async function lireFicheClient(
   const client = await lireClient(id);
   if (!client) return null;
 
-  const [synthese, livraisons] = await Promise.all([
+  const [synthese, livraisons, soldes] = await Promise.all([
     clientSupabase().rpc("fiche_client", {
       p_client_id: id,
       p_du: periode.du,
@@ -110,6 +113,7 @@ export async function lireFicheClient(
       horsAnnules: true,
       limite: LIMITE_DETAIL,
     }),
+    soldesClient(id),
   ]);
 
   if (synthese.error) echecLecture("clients/fiche", synthese.error);
@@ -119,6 +123,7 @@ export async function lireFicheClient(
     client,
     periode,
     lignes,
+    soldes,
     livraisons,
     livraisonsTronquees: livraisons.length >= LIMITE_DETAIL,
     totaux: {

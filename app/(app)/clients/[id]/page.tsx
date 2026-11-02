@@ -6,6 +6,7 @@ import { SelecteurPeriode } from "@/components/selecteur-periode";
 import { lireFicheClient } from "@/lib/clients";
 import { lirePeriode, parametresPeriode } from "@/lib/periode";
 import { formaterDate, formaterNombre } from "@/lib/format";
+import { BoutonInventaire } from "./bouton-inventaire";
 
 export const dynamic = "force-dynamic";
 
@@ -39,11 +40,20 @@ export default async function PageFicheClient({
   const fiche = await lireFicheClient(id, periode);
   if (!fiche) notFound();
 
-  const { client, lignes, livraisons, totaux } = fiche;
+  const { client, lignes, livraisons, totaux, soldes } = fiche;
   const query = parametresPeriode(periode);
-  const coordonnees = [client.contact, client.telephone, client.email, client.adresse].filter(
-    Boolean,
-  );
+  const coordonnees = [
+    client.contact,
+    client.telephone,
+    client.email,
+    client.adresse,
+  ].filter(Boolean);
+
+  // Somme des soldes pour les produits affichés dans le tableau
+  const totalChezClient = lignes.reduce((sum, l) => {
+    const solde = soldes.find((s) => s.produit_id === l.produit_id);
+    return sum + (solde?.solde ?? 0);
+  }, 0);
 
   return (
     <>
@@ -73,7 +83,9 @@ export default async function PageFicheClient({
             </Link>
           }
         >
-          {coordonnees.length > 0 ? coordonnees.join(" · ") : "Aucune coordonnée renseignée."}
+          {coordonnees.length > 0
+            ? coordonnees.join(" · ")
+            : "Aucune coordonnée renseignée."}
         </EnTetePage>
       </Reveler>
 
@@ -99,9 +111,15 @@ export default async function PageFicheClient({
         </div>
       </Reveler>
 
+      {/* Indicateurs — 5 cartes */}
       <Reveler delai={90}>
-        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
           <Indicateur libelle="Unités livrées" valeur={formaterNombre(totaux.unites)} />
+          <Indicateur
+            libelle="En stock chez le client"
+            valeur={formaterNombre(totalChezClient)}
+            ton={totalChezClient === 0 ? "neutre" : "jade"}
+          />
           <Indicateur libelle="Références" valeur={formaterNombre(totaux.nb_produits)} />
           <Indicateur libelle="Livraisons" valeur={formaterNombre(totaux.nb_livraisons)} />
           <Indicateur
@@ -120,44 +138,67 @@ export default async function PageFicheClient({
           <TitreSection
             titre="Consommables livrés"
             detail={`${periode.libelle} · un produit par ligne, du plus livré au moins livré.`}
+            action={
+              <BoutonInventaire
+                clientId={id}
+                clientNom={client.nom}
+                soldes={soldes}
+              />
+            }
           />
           {lignes.length === 0 ? (
             <Vide>Aucun consommable livré à ce client sur cette période.</Vide>
           ) : (
             <div className="-mx-2 overflow-x-auto">
-              <table className="w-full min-w-[36rem] text-left text-[0.85rem]">
+              <table className="w-full min-w-[40rem] text-left text-[0.85rem]">
                 <thead>
                   <tr className="text-[0.82rem] uppercase tracking-widest text-ink-faint">
                     <th className="px-2 pb-3 font-medium">Référence</th>
                     <th className="px-2 pb-3 font-medium">Produit</th>
-                    <th className="px-2 pb-3 text-right font-medium">Unités</th>
+                    <th className="px-2 pb-3 text-right font-medium">Livré</th>
+                    <th className="px-2 pb-3 text-right font-medium">Chez client</th>
                     <th className="px-2 pb-3 text-right font-medium">Livraisons</th>
                     <th className="px-2 pb-3 text-right font-medium">Dernière</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
-                  {lignes.map((l) => (
-                    <tr key={l.produit_id}>
-                      <td className="px-2 py-3 font-mono text-[0.8rem] text-brand">
-                        {l.reference}
-                      </td>
-                      <td className="px-2 py-3">
-                        {l.nom}
-                        {l.categorie_nom && (
-                          <span className="ml-2 text-[0.8rem] text-ink-faint">
-                            {l.categorie_nom}
+                  {lignes.map((l) => {
+                    const solde = soldes.find((s) => s.produit_id === l.produit_id);
+                    const stockChezClient = solde?.solde ?? 0;
+                    return (
+                      <tr key={l.produit_id}>
+                        <td className="px-2 py-3 font-mono text-[0.8rem] text-brand">
+                          {l.reference}
+                        </td>
+                        <td className="px-2 py-3">
+                          {l.nom}
+                          {l.categorie_nom && (
+                            <span className="ml-2 text-[0.8rem] text-ink-faint">
+                              {l.categorie_nom}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2 py-3 text-right font-display text-[1rem] font-semibold">
+                          {formaterNombre(l.unites)}
+                        </td>
+                        <td className="px-2 py-3 text-right">
+                          <span
+                            className={`font-display text-[1rem] font-semibold ${
+                              stockChezClient === 0 ? "text-ink-faint" : "text-ink"
+                            }`}
+                          >
+                            {formaterNombre(stockChezClient)}
                           </span>
-                        )}
-                      </td>
-                      <td className="px-2 py-3 text-right font-display text-[1rem] font-semibold">
-                        {formaterNombre(l.unites)}
-                      </td>
-                      <td className="px-2 py-3 text-right text-ink-soft">{l.nb_livraisons}</td>
-                      <td className="px-2 py-3 text-right text-ink-soft">
-                        {formaterDate(l.derniere_livraison)}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-2 py-3 text-right text-ink-soft">
+                          {l.nb_livraisons}
+                        </td>
+                        <td className="px-2 py-3 text-right text-ink-soft">
+                          {formaterDate(l.derniere_livraison)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-ink/10 font-semibold">
@@ -166,6 +207,9 @@ export default async function PageFicheClient({
                     </td>
                     <td className="px-2 pt-3 text-right font-display text-[1rem]">
                       {formaterNombre(totaux.unites)}
+                    </td>
+                    <td className="px-2 pt-3 text-right font-display text-[1rem]">
+                      {formaterNombre(totalChezClient)}
                     </td>
                     <td className="px-2 pt-3 text-right">{totaux.nb_livraisons}</td>
                     <td />
@@ -201,7 +245,9 @@ export default async function PageFicheClient({
                       </span>{" "}
                       {m.produit_nom}
                     </p>
-                    {m.note && <p className="truncate text-[0.8rem] text-ink-faint">{m.note}</p>}
+                    {m.note && (
+                      <p className="truncate text-[0.8rem] text-ink-faint">{m.note}</p>
+                    )}
                   </div>
                   <span className="font-display text-[1.05rem] font-semibold">
                     {formaterNombre(m.quantite)}

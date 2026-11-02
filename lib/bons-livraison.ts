@@ -7,15 +7,23 @@ const TABLE_LIGNES = "bons_livraison_lignes";
 
 /* ---------------------------------------------------------------- lecture */
 
-/*
- * `clients` est dans le schéma `public` et les BL dans `stock` : PostgREST ne
- * joint pas entre schémas, le client est donc lu à part.
- */
+async function chargerNomsClients(bls: BonLivraison[]): Promise<Map<string, string>> {
+  const idsClients = [...new Set(bls.map((b) => b.client_id))];
+  const nomsClients = new Map<string, string>();
+  if (idsClients.length === 0) return nomsClients;
 
+  const clients = await tablesPartagees().from("clients").select("id, nom").in("id", idsClients);
+  if (clients.error) console.error("[bl] chargerNomsClients", clients.error.message);
+  for (const c of clients.data ?? []) nomsClients.set(c.id, c.nom);
+  return nomsClients;
+}
+
+/** Liste les BL actifs (non archivés). */
 export async function listerBonsLivraison(): Promise<(BonLivraison & { client_nom: string })[]> {
   const { data, error } = await clientSupabase()
     .from(TABLE_BL)
     .select("*")
+    .is("archive_le", null)
     .order("date_livraison", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(100);
@@ -26,13 +34,7 @@ export async function listerBonsLivraison(): Promise<(BonLivraison & { client_no
   }
 
   const bons = (data ?? []) as BonLivraison[];
-  const idsClients = [...new Set(bons.map((b) => b.client_id))];
-  const nomsClients = new Map<string, string>();
-  if (idsClients.length > 0) {
-    const clients = await tablesPartagees().from("clients").select("id, nom").in("id", idsClients);
-    if (clients.error) console.error("[bl] listerBonsLivraison - clients", clients.error.message);
-    for (const c of clients.data ?? []) nomsClients.set(c.id, c.nom);
-  }
+  const nomsClients = await chargerNomsClients(bons);
 
   return bons.map((b) => ({
     ...b,
@@ -40,8 +42,44 @@ export async function listerBonsLivraison(): Promise<(BonLivraison & { client_no
   }));
 }
 
+/** Liste les BL archivés. */
+export async function listerBonsLivraisonArchives(): Promise<(BonLivraison & { client_nom: string })[]> {
+  const { data, error } = await clientSupabase()
+    .from(TABLE_BL)
+    .select("*")
+    .not("archive_le", "is", null)
+    .order("archive_le", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    console.error("[bl] listerBonsLivraisonArchives", error.message);
+    return [];
+  }
+
+  const bons = (data ?? []) as BonLivraison[];
+  const nomsClients = await chargerNomsClients(bons);
+
+  return bons.map((b) => ({
+    ...b,
+    client_nom: nomsClients.get(b.client_id) ?? "Client supprimé",
+  }));
+}
+
+/** Compte les BL archivés (pour badge sur l'onglet). */
+export async function compterBonsLivraisonArchives(): Promise<number> {
+  const { count, error } = await clientSupabase()
+    .from(TABLE_BL)
+    .select("*", { count: "exact", head: true })
+    .not("archive_le", "is", null);
+  if (error) {
+    console.error("[bl] compterBonsLivraisonArchives", error.message);
+    return 0;
+  }
+  return count ?? 0;
+}
+
+/** Lit un BL (actif ou archivé). */
 export async function lireBonLivraison(id: string): Promise<BonLivraisonAvecDetails | null> {
-  // 1. L'en-tête
   const { data: bl, error: errBl } = await clientSupabase()
     .from(TABLE_BL)
     .select("*")
@@ -53,7 +91,6 @@ export async function lireBonLivraison(id: string): Promise<BonLivraisonAvecDeta
     return null;
   }
 
-  // 2. Les lignes + produits, le client ET ses équipements en parallèle
   const [lignesRes, clientRes, equipementsRes] = await Promise.all([
     clientSupabase()
       .from(TABLE_LIGNES)
@@ -67,7 +104,7 @@ export async function lireBonLivraison(id: string): Promise<BonLivraisonAvecDeta
     tablesPartagees()
       .from("equipements")
       .select("*")
-      .eq("client_id", bl.client_id)
+      .eq("client_id", bl.client_id),
   ]);
 
   if (clientRes.error) console.error("[bl] lireBonLivraison - client", clientRes.error.message);
