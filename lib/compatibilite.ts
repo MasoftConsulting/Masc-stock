@@ -66,3 +66,70 @@ export function produitCompatibleAvecEquipements(
   if (!compatibilite) return false;
   return equipements.some((e) => equipementCompatible(e, compatibilite));
 }
+
+/* ------------------------------------------------- suggestions de compatibilité */
+
+/**
+ * Préfixes fabricant à retirer des `marque_modele` avant déduction du pattern.
+ * Tous en majuscules, avec le tiret final.
+ */
+const PREFIXES_FABRICANT = [
+  "SHARP-", "CANON-", "HP-", "HEWLETT-PACKARD-", "EPSON-", "KYOCERA-",
+  "RICOH-", "KONICA-", "MINOLTA-", "KONICA MINOLTA-", "BROTHER-",
+  "XEROX-", "SAMSUNG-", "LEXMARK-", "OKI-", "TOSHIBA-", "PANASONIC-",
+  "DELL-", "LENOVO-", "UTAX-", "TRIUMPH-ADLER-", "OLIVETTI-",
+];
+
+/**
+ * Transforme un modèle brut en pattern de suggestion :
+ *  - "SHARP-BP50M26" → "BP50Mxx"
+ *  - "SHARP-BP71C31" → "BP71Cxx"
+ *  - "SHARP-BP-C533WD" → "BP-C533WD" (pas de chiffres finaux)
+ *  - "MXB468PEU" → "MXB468PEU"
+ */
+function modeleVersPattern(marqueModele: string): string | null {
+  let modele = marqueModele.trim().toUpperCase();
+  if (!modele) return null;
+
+  // 1. Retirer le préfixe fabricant s'il est connu
+  for (const prefixe of PREFIXES_FABRICANT) {
+    if (modele.startsWith(prefixe)) {
+      modele = modele.slice(prefixe.length);
+      break;
+    }
+  }
+
+  // 2. Remplacer les 2 derniers chiffres par "xx" s'ils terminent le modèle
+  //    (garde-fou : le préfixe doit contenir au moins une lettre)
+  const match = modele.match(/^(.+?[A-Z])(\d{2,3})$/);
+  if (match) {
+    return `${match[1]}xx`;
+  }
+
+  return modele;
+}
+
+/**
+ * Déduit la liste des patterns de modèles compatibles à suggérer,
+ * à partir des `marque_modele` distincts des équipements existants.
+ *
+ * Résultat : liste unique et triée, prête pour des chips cliquables.
+ * Exemple : ["BP50Mxx", "BP71Cxx", "MXB427PWEU", "MXB468PEU"]
+ */
+export function extrairePatternsCompatibles(
+  equipements: Equipement[],
+): string[] {
+  const vus = new Set<string>();
+
+  for (const equipement of equipements) {
+    const modele = equipement.marque_modele?.trim();
+    if (!modele) continue;
+
+    const pattern = modeleVersPattern(modele);
+    if (pattern && pattern.length >= 3) {
+      vus.add(pattern);
+    }
+  }
+
+  return Array.from(vus).sort((a, b) => a.localeCompare(b));
+}

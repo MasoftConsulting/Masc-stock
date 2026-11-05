@@ -9,11 +9,18 @@ import {
   supprimerProduitAction,
   type EtatProduit,
 } from "./actions";
-import { statutStock, type Categorie, type ProduitAvecStock, type StatutStock } from "@/lib/types-stock";
+import {
+  statutStock,
+  type Categorie,
+  type DetailProduitClient,
+  type ProduitAvecClients,
+  type StatutStock,
+} from "@/lib/types-stock";
 import { correspond, normaliser } from "@/lib/format";
 import { CELLULE, Carte, Grille, MessageErreur, Tableau, Tuile, Vide } from "@/components/ui";
 import { BasculeVue, useVue } from "@/components/vue";
 import { useSuccesAction } from "@/components/toasts";
+import { DetailClients } from "./detail-clients";
 
 type FiltreStatut = "" | "en_stock" | "bas" | "rupture";
 
@@ -35,9 +42,13 @@ const BADGES: Record<StatutStock, { libelle: string; classe: string }> = {
 export function GestionProduits({
   produits,
   categories,
+  suggestionsCompatibilite,
+  detailsParProduit,
 }: {
-  produits: ProduitAvecStock[];
+  produits: ProduitAvecClients[];
   categories: Categorie[];
+  suggestionsCompatibilite: string[];
+  detailsParProduit: Record<string, DetailProduitClient[]>;
 }) {
   const [vue, setVue] = useVue("produits");
   const [creation, setCreation] = useState(produits.length === 0);
@@ -53,11 +64,7 @@ export function GestionProduits({
       }
       if (categorieFiltre && p.categorie_id !== categorieFiltre) return false;
       const statut = statutStock(p.quantite, p.seuil_alerte);
-
-      // « En stock » = tout ce qui n'est pas à zéro (OK + Bas).
-      // Cela répond à la question : « qu'est-ce que j'ai physiquement ? »
       if (statutFiltre === "en_stock" && statut === "rupture") return false;
-
       if (statutFiltre === "bas" && statut === "ok") return false;
       if (statutFiltre === "rupture" && statut !== "rupture") return false;
       return true;
@@ -88,7 +95,13 @@ export function GestionProduits({
         {produits.length > 0 && <BasculeVue vue={vue} onChange={setVue} />}
       </div>
 
-      {creation && <BlocCreation categories={categories} onFermer={() => setCreation(false)} />}
+      {creation && (
+        <BlocCreation
+          categories={categories}
+          suggestionsCompatibilite={suggestionsCompatibilite}
+          onFermer={() => setCreation(false)}
+        />
+      )}
 
       {produits.length > 0 && (
         <Carte interieur="grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr]">
@@ -108,9 +121,7 @@ export function GestionProduits({
             <select value={categorieFiltre} onChange={(e) => setCategorieFiltre(e.target.value)} className="champ">
               <option value="">Toutes</option>
               {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nom}
-                </option>
+                <option key={c.id} value={c.id}>{c.nom}</option>
               ))}
             </select>
           </label>
@@ -129,14 +140,8 @@ export function GestionProduits({
           </label>
           {aDesFiltres && (
             <div className="flex items-center justify-between gap-2 sm:col-span-3">
-              <span className="text-[0.85rem] text-ink-soft">
-                {filtres.length} sur {produits.length}
-              </span>
-              <button
-                type="button"
-                onClick={effacer}
-                className="text-[0.85rem] text-ink-soft underline underline-offset-4 hover:text-ink"
-              >
+              <span className="text-[0.85rem] text-ink-soft">{filtres.length} sur {produits.length}</span>
+              <button type="button" onClick={effacer} className="text-[0.85rem] text-ink-soft underline underline-offset-4 hover:text-ink">
                 Effacer les filtres
               </button>
             </div>
@@ -145,9 +150,7 @@ export function GestionProduits({
       )}
 
       {produits.length === 0 ? (
-        <Carte>
-          <Vide>Aucun produit. Créez votre première référence ci-dessus.</Vide>
-        </Carte>
+        <Carte><Vide>Aucun produit. Créez votre première référence ci-dessus.</Vide></Carte>
       ) : filtres.length === 0 ? (
         <Carte>
           <Vide>
@@ -163,19 +166,32 @@ export function GestionProduits({
             { libelle: "Référence" },
             { libelle: "Produit" },
             { libelle: "Compatible", masquerMobile: true },
-            { libelle: "Stock", droite: true },
+            { libelle: "Stock MA SOFT", droite: true },
+            { libelle: "Chez les clients", droite: true },
             { libelle: "Statut", masquerMobile: true },
             { libelle: "", droite: true },
           ]}
         >
           {filtres.map((p) => (
-            <LigneProduit key={p.id} produit={p} categories={categories} />
+            <LigneProduit
+              key={p.id}
+              produit={p}
+              categories={categories}
+              suggestionsCompatibilite={suggestionsCompatibilite}
+              details={detailsParProduit[p.id] ?? []}
+            />
           ))}
         </Tableau>
       ) : (
         <Grille>
           {filtres.map((p) => (
-            <TuileProduit key={p.id} produit={p} categories={categories} />
+            <TuileProduit
+              key={p.id}
+              produit={p}
+              categories={categories}
+              suggestionsCompatibilite={suggestionsCompatibilite}
+              details={detailsParProduit[p.id] ?? []}
+            />
           ))}
         </Grille>
       )}
@@ -185,37 +201,91 @@ export function GestionProduits({
 
 /* ------------------------------------------------------------ vue liste */
 
-function LigneProduit({ produit: p, categories }: { produit: ProduitAvecStock; categories: Categorie[] }) {
+function LigneProduit({
+  produit: p,
+  categories,
+  suggestionsCompatibilite,
+  details,
+}: {
+  produit: ProduitAvecClients;
+  categories: Categorie[];
+  suggestionsCompatibilite: string[];
+  details: DetailProduitClient[];
+}) {
   const [edition, setEdition] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const statut = statutStock(p.quantite, p.seuil_alerte);
 
   return (
     <>
-      <tr className={p.actif ? "hover:bg-ink/2" : "bg-ink/2 text-ink-faint"}>
-        <td className={`${CELLULE} font-mono text-[0.85rem] whitespace-nowrap text-brand`}>{p.reference}</td>
+      <tr
+        className={`cursor-pointer transition-colors ${p.actif ? "hover:bg-ink/2" : "bg-ink/2 text-ink-faint"}`}
+        onClick={() => !edition && setExpanded((v) => !v)}
+        aria-expanded={expanded}
+      >
+        <td className={`${CELLULE} font-mono text-[0.85rem] whitespace-nowrap text-brand`}>
+          {p.reference}
+        </td>
         <td className={CELLULE}>
-          <span className="font-medium">{p.nom}</span>
-          {!p.actif && <span className="ml-2 text-[0.8rem]">(désactivé)</span>}
-          <span className="block text-[0.8rem] text-ink-faint">{p.categorie_nom ?? "Non classé"}</span>
+          <div className="flex items-start gap-2">
+            <span className="mt-0.5 shrink-0 text-[0.7rem] text-ink-faint" aria-hidden="true">
+              {expanded ? "▾" : "▸"}
+            </span>
+            <div className="min-w-0">
+              <span className="font-medium">{p.nom}</span>
+              {!p.actif && <span className="ml-2 text-[0.8rem]">(désactivé)</span>}
+              <span className="block text-[0.8rem] text-ink-faint">{p.categorie_nom ?? "Non classé"}</span>
+            </div>
+          </div>
         </td>
         <td className={`${CELLULE} hidden text-[0.85rem] text-ink-soft sm:table-cell`}>
           {p.compatibilite ?? "—"}
         </td>
         <td className={`${CELLULE} text-right whitespace-nowrap`}>
-          <span className={`font-display text-[1.15rem] font-semibold ${COULEUR_STATUT[statut]}`}>{p.quantite}</span>
+          <span className={`font-display text-[1.15rem] font-semibold ${COULEUR_STATUT[statut]}`}>
+            {p.quantite}
+          </span>
           <span className="ml-1 text-[0.8rem] text-ink-faint">/ {p.seuil_alerte}</span>
+        </td>
+        <td className={`${CELLULE} text-right whitespace-nowrap`}>
+          {p.nb_clients === 0 ? (
+            <span className="text-[0.8rem] text-ink-faint">—</span>
+          ) : (
+            <>
+              <span className="font-display text-[1.05rem] font-semibold text-ink">
+                {p.total_chez_clients}
+              </span>
+              <span className="block text-[0.75rem] text-ink-faint">
+                {p.nb_clients} client{p.nb_clients > 1 ? "s" : ""}
+              </span>
+            </>
+          )}
         </td>
         <td className={`${CELLULE} hidden sm:table-cell`}>
           <BadgeStatut statut={statut} />
         </td>
-        <td className={`${CELLULE} text-right whitespace-nowrap`}>
+        <td className={`${CELLULE} text-right whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
           <ActionsRapides produit={p} onModifier={() => setEdition((v) => !v)} edition={edition} />
         </td>
       </tr>
+
+      {expanded && !edition && (
+        <tr>
+          <td colSpan={7} className="bg-ink/2 px-4 py-4 sm:px-6">
+            <DetailClients produit={p} details={details} />
+          </td>
+        </tr>
+      )}
+
       {edition && (
         <tr>
-          <td colSpan={6} className="bg-ink/2 px-4 py-5 sm:px-6">
-            <PanneauEdition produit={p} categories={categories} onFermer={() => setEdition(false)} />
+          <td colSpan={7} className="bg-ink/2 px-4 py-5 sm:px-6">
+            <PanneauEdition
+              produit={p}
+              categories={categories}
+              suggestionsCompatibilite={suggestionsCompatibilite}
+              onFermer={() => setEdition(false)}
+            />
           </td>
         </tr>
       )}
@@ -225,20 +295,36 @@ function LigneProduit({ produit: p, categories }: { produit: ProduitAvecStock; c
 
 /* ------------------------------------------------------------ vue grille */
 
-function TuileProduit({ produit: p, categories }: { produit: ProduitAvecStock; categories: Categorie[] }) {
+function TuileProduit({
+  produit: p,
+  categories,
+  suggestionsCompatibilite,
+  details,
+}: {
+  produit: ProduitAvecClients;
+  categories: Categorie[];
+  suggestionsCompatibilite: string[];
+  details: DetailProduitClient[];
+}) {
   const [edition, setEdition] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const statut = statutStock(p.quantite, p.seuil_alerte);
 
   if (edition) {
     return (
       <Tuile large>
-        <PanneauEdition produit={p} categories={categories} onFermer={() => setEdition(false)} />
+        <PanneauEdition
+          produit={p}
+          categories={categories}
+          suggestionsCompatibilite={suggestionsCompatibilite}
+          onFermer={() => setEdition(false)}
+        />
       </Tuile>
     );
   }
 
   return (
-    <Tuile attenue={!p.actif}>
+    <Tuile attenue={!p.actif} large={expanded}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-[0.85rem] text-brand">{p.reference}</p>
@@ -255,6 +341,26 @@ function TuileProduit({ produit: p, categories }: { produit: ProduitAvecStock; c
           <p className="mt-1 text-[0.75rem] text-ink-faint">seuil {p.seuil_alerte}</p>
         </div>
       </div>
+
+      {p.nb_clients > 0 && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="mt-3 flex w-full items-center justify-between rounded-full bg-brand/5 px-3 py-1.5 text-[0.78rem] text-brand transition-colors hover:bg-brand/10"
+        >
+          <span>
+            {p.nb_clients} client{p.nb_clients > 1 ? "s" : ""} · {p.total_chez_clients} unité{p.total_chez_clients > 1 ? "s" : ""} en stock
+          </span>
+          <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
+        </button>
+      )}
+
+      {expanded && (
+        <div className="mt-3">
+          <DetailClients produit={p} details={details} />
+        </div>
+      )}
+
       <div className="mt-auto pt-3">
         <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2.5">
           {p.actif ? <BadgeStatut statut={statut} /> : <span className="text-[0.8rem] text-ink-faint">Désactivé</span>}
@@ -272,7 +378,7 @@ function ActionsRapides({
   onModifier,
   edition,
 }: {
-  produit: ProduitAvecStock;
+  produit: ProduitAvecClients;
   onModifier: () => void;
   edition: boolean;
 }) {
@@ -284,7 +390,6 @@ function ActionsRapides({
             href={`/mouvements?nouveau=entree&produit=${p.id}`}
             className={BOUTON_DISCRET}
             title="Enregistrer une entrée"
-            aria-label={`Entrée pour ${p.reference}`}
           >
             <span aria-hidden="true" className="text-jade">↑</span>
             <span className="hidden lg:inline">Entrée</span>
@@ -294,7 +399,6 @@ function ActionsRapides({
               href={`/mouvements?nouveau=sortie&produit=${p.id}`}
               className={BOUTON_DISCRET}
               title="Enregistrer une sortie"
-              aria-label={`Sortie pour ${p.reference}`}
             >
               <span aria-hidden="true" className="text-amber">↓</span>
               <span className="hidden lg:inline">Sortie</span>
@@ -318,9 +422,70 @@ function BadgeStatut({ statut }: { statut: StatutStock }) {
   );
 }
 
+/* --------------------------------------------------------- champ compatibilité */
+
+function ChampCompatibilite({
+  defaultValue,
+  suggestions,
+}: {
+  defaultValue?: string;
+  suggestions: string[];
+}) {
+  const [valeur, setValeur] = useState(defaultValue ?? "");
+
+  const ajouter = (pattern: string) => {
+    const actuels = valeur.split(",").map((s) => s.trim()).filter(Boolean);
+    if (actuels.some((v) => v.toLowerCase() === pattern.toLowerCase())) return;
+    setValeur([...actuels, pattern].join(", "));
+  };
+
+  const actuelsSet = new Set(
+    valeur.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+  );
+  const disponibles = suggestions.filter((s) => !actuelsSet.has(s.toLowerCase()));
+
+  return (
+    <label className="block">
+      <span className="etiquette">Imprimantes compatibles</span>
+      <input
+        name="compatibilite"
+        value={valeur}
+        onChange={(e) => setValeur(e.target.value)}
+        className="champ"
+        placeholder="Ex. BP-70C31, BP-70C36"
+        autoComplete="off"
+      />
+      {disponibles.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="text-[0.72rem] text-ink-faint">Suggestions :</span>
+          {disponibles.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => ajouter(s)}
+              className="rounded-full bg-ink/5 px-2.5 py-1 font-mono text-[0.72rem] text-ink-soft transition-colors hover:bg-brand/10 hover:text-brand"
+              title={`Ajouter « ${s} »`}
+            >
+              + {s}
+            </button>
+          ))}
+        </div>
+      )}
+    </label>
+  );
+}
+
 /* --------------------------------------------------------- champs communs */
 
-function ChampsProduit({ categories, produit }: { categories: Categorie[]; produit?: ProduitAvecStock }) {
+function ChampsProduit({
+  categories,
+  produit,
+  suggestionsCompatibilite,
+}: {
+  categories: Categorie[];
+  produit?: ProduitAvecClients;
+  suggestionsCompatibilite: string[];
+}) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -354,22 +519,14 @@ function ChampsProduit({ categories, produit }: { categories: Categorie[]; produ
           <select name="categorie_id" defaultValue={produit?.categorie_id ?? ""} className="champ">
             <option value="">— Non classé —</option>
             {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nom}
-              </option>
+              <option key={c.id} value={c.id}>{c.nom}</option>
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="etiquette">Imprimantes compatibles</span>
-          <input
-            name="compatibilite"
-            defaultValue={produit?.compatibilite ?? ""}
-            className="champ"
-            placeholder="Ex. BP-70C31, BP-70C36"
-            autoComplete="off"
-          />
-        </label>
+        <ChampCompatibilite
+          defaultValue={produit?.compatibilite ?? ""}
+          suggestions={suggestionsCompatibilite}
+        />
         <label className="block">
           <span className="etiquette">Seuil d&apos;alerte</span>
           <input
@@ -400,7 +557,15 @@ function ChampsProduit({ categories, produit }: { categories: Categorie[]; produ
 
 /* --------------------------------------------------------- création */
 
-function BlocCreation({ categories, onFermer }: { categories: Categorie[]; onFermer: () => void }) {
+function BlocCreation({
+  categories,
+  suggestionsCompatibilite,
+  onFermer,
+}: {
+  categories: Categorie[];
+  suggestionsCompatibilite: string[];
+  onFermer: () => void;
+}) {
   const [etat, action, enCours] = useActionState<EtatProduit, FormData>(creerProduitAction, {});
   useSuccesAction(etat);
 
@@ -419,7 +584,7 @@ function BlocCreation({ categories, onFermer }: { categories: Categorie[]; onFer
       </header>
 
       <form key={etat.token ?? "vierge"} action={action} className="space-y-4">
-        <ChampsProduit categories={categories} />
+        <ChampsProduit categories={categories} suggestionsCompatibilite={suggestionsCompatibilite} />
         {etat.erreur && <MessageErreur>{etat.erreur}</MessageErreur>}
         <div className="flex justify-end pt-1">
           <button
@@ -440,10 +605,12 @@ function BlocCreation({ categories, onFermer }: { categories: Categorie[]; onFer
 function PanneauEdition({
   produit,
   categories,
+  suggestionsCompatibilite,
   onFermer,
 }: {
-  produit: ProduitAvecStock;
+  produit: ProduitAvecClients;
   categories: Categorie[];
+  suggestionsCompatibilite: string[];
   onFermer: () => void;
 }) {
   const [etat, action, enCours] = useActionState<EtatProduit, FormData>(modifierProduitAction, {});
@@ -457,7 +624,11 @@ function PanneauEdition({
       </p>
       <form action={action} className="space-y-4">
         <input type="hidden" name="id" value={produit.id} />
-        <ChampsProduit categories={categories} produit={produit} />
+        <ChampsProduit
+          categories={categories}
+          produit={produit}
+          suggestionsCompatibilite={suggestionsCompatibilite}
+        />
         {etat.erreur && <MessageErreur>{etat.erreur}</MessageErreur>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onFermer} className={BOUTON_DISCRET}>

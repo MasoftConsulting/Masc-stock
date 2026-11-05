@@ -324,3 +324,26 @@ export function libelleTableCible(table: string | null): string {
     default:                   return table ?? "—";
   }
 }
+
+/* ------------------------------------------------- produits × clients */
+
+/** Produit enrichi avec le décompte de clients concernés et leur stock. */
+export type ProduitAvecClients = ProduitAvecStock & {
+  /** Nombre de clients concernés (machine compatible OU a déjà reçu). */
+  nb_clients: number;
+  /** Somme des soldes chez tous les clients (livré − consommé + repris). */
+  total_chez_clients: number;
+};
+
+/** Détail d'un produit chez un client donné. */
+export type DetailProduitClient = {
+  produit_id: string;
+  client_id: string;
+  client_nom: string;
+  /** Liste des modèles compatibles chez ce client, séparés par virgule. */
+  machines: string;
+  livre: number;
+  consomme: number;
+  repris: number;
+  chez_client: number;
+};
