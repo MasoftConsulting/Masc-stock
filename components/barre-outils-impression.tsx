@@ -1,9 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
-export function BarreOutilsImpression({ retour, titre }: { retour: string; titre: string }) {
+export function BarreOutilsImpression({
+  retour,
+  titre,
+  actions,
+}: {
+  retour: string;
+  titre: string;
+  /** Boutons supplémentaires, avant « Imprimer ». */
+  actions?: ReactNode;
+}) {
   // Lance automatiquement la fenêtre d'impression au chargement
   useEffect(() => {
     const t = setTimeout(() => window.print(), 500);
@@ -16,10 +25,11 @@ export function BarreOutilsImpression({ retour, titre }: { retour: string; titre
         ← Retour
       </Link>
       <span className="text-[0.85rem] font-medium">{titre}</span>
+      <span className="ml-auto">{actions}</span>
       <button
         type="button"
         onClick={() => window.print()}
-        className="ml-auto flex items-center gap-2 rounded-full bg-white/12 py-1.5 pr-1.5 pl-4 text-[0.82rem] font-medium hover:bg-white/20 transition-all active:scale-[0.97]"
+        className=" flex items-center gap-2 rounded-full bg-white/12 py-1.5 pr-1.5 pl-4 text-[0.82rem] font-medium hover:bg-white/20 transition-all active:scale-[0.97]"
       >
         Imprimer
         <span className="grid h-7 w-7 place-items-center rounded-full bg-white/15">

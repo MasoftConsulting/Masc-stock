@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { lireSession } from "@/lib/session";
 import { clientSupabase } from "@/lib/supabase";
 import { enregistrerJournal } from "@/lib/journal";
+import { BUCKET_SCANS_BL, TAILLE_MAX_SCAN, TYPES_SCAN } from "@/lib/scan-bl";
 
-export type EtatBL = { erreur?: string; token?: string };
+export type EtatBL = { erreur?: string; token?: string; message?: string };
 
 export async function creerBLAction(
   _etat: EtatBL,
@@ -172,7 +173,12 @@ export async function modifierBLAction(
   }
 
   const { data: blInfo } = await supabase
-    .from("bons_livraison").select("numero").eq("id", id).maybeSingle();
+    .from("bons_livraison").select("numero, scan_chemin").eq("id", id).maybeSingle();
+
+  // Un BL dont le scan signé est joint est figé : le scan fait foi.
+  if (blInfo?.scan_chemin) {
+    return { erreur: "Ce BL a déjà son scan signé : il n'est plus modifiable." };
+  }
 
   const { error } = await supabase.rpc("modifier_bl_complet", {
     p_bl_id: id,
@@ -202,4 +208,85 @@ export async function modifierBLAction(
   revalidatePath("/journal");
 
   redirect(`/impression/bl/${id}`);
+}
+
+/**
+ * Joint (ou remplace) le scan du BL imprimé et signé.
+ * Dès qu'un scan est joint, le BL n'est plus réimprimable ni modifiable.
+ */
+export async function joindreScanBLAction(
+  _etat: EtatBL,
+  formData: FormData,
+): Promise<EtatBL> {
+  const session = await lireSession();
+  if (!session) return { erreur: "Session expirée : reconnectez-vous." };
+
+  const id = String(formData.get("id") ?? "");
+  const fichier = formData.get("scan");
+  if (!id) return { erreur: "BL introuvable." };
+  if (!(fichier instanceof File) || fichier.size === 0) {
+    return { erreur: "Choisissez le fichier scanné du BL." };
+  }
+  if (fichier.size > TAILLE_MAX_SCAN) {
+    return { erreur: "Fichier trop lourd (8 Mo maximum)." };
+  }
+  const extension = TYPES_SCAN[fichier.type];
+  if (!extension) {
+    return { erreur: "Format non accepté : PDF, JPG, PNG ou WEBP uniquement." };
+  }
+
+  const supabase = clientSupabase();
+  const { data: bl, error: errBl } = await supabase
+    .from("bons_livraison")
+    .select("numero, scan_chemin")
+    .eq("id", id)
+    .maybeSingle();
+  if (errBl || !bl) return { erreur: "BL introuvable." };
+
+  const chemin = `${id}/${Date.now()}.${extension}`;
+  const { error: errUp } = await supabase.storage
+    .from(BUCKET_SCANS_BL)
+    .upload(chemin, fichier, { contentType: fichier.type, upsert: false });
+  if (errUp) {
+    console.error("[bl] joindreScanBLAction - upload", errUp.message);
+    return { erreur: "Échec de l'envoi du scan : " + errUp.message };
+  }
+
+  const { error: errMaj } = await supabase
+    .from("bons_livraison")
+    .update({
+      scan_chemin: chemin,
+      scan_nom: `${bl.numero}-signe.${extension}`,
+      scan_type: fichier.type,
+      scan_joint_le: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (errMaj) {
+    console.error("[bl] joindreScanBLAction - maj", errMaj.message);
+    await supabase.storage.from(BUCKET_SCANS_BL).remove([chemin]);
+    return { erreur: "Échec de l'enregistrement du scan : " + errMaj.message };
+  }
+
+  // Remplacement : l'ancien fichier n'est plus référencé.
+  if (bl.scan_chemin) {
+    await supabase.storage.from(BUCKET_SCANS_BL).remove([bl.scan_chemin]);
+  }
+
+  await enregistrerJournal({
+    action: bl.scan_chemin ? "bl.scan_remplacement" : "bl.scan",
+    table_cible: "bons_livraison",
+    ligne_id: id,
+    details: { numero: bl.numero, taille: fichier.size, type: fichier.type },
+  });
+
+  revalidatePath("/livraisons");
+  revalidatePath(`/livraisons/${id}`);
+  revalidatePath(`/impression/bl/${id}`);
+  revalidatePath("/journal");
+
+  return {
+    token: String(Date.now()),
+    message: bl.scan_chemin ? "Scan remplacé." : "Scan joint : le BL est verrouillé.",
+  };
 }

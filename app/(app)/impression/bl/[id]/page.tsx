@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { lireBonLivraison } from "@/lib/bons-livraison";
@@ -23,6 +23,9 @@ export default async function PageImpressionBL({
 
   if (!bl) notFound();
 
+  // Scan signé joint : le BL n'est plus réimprimable, on montre le scan.
+  if (bl.scan_chemin) redirect(`/livraisons/${bl.id}`);
+
   const formaterContacts = (noms: string | null) => {
     if (!noms) return "—";
     return noms
@@ -41,7 +44,18 @@ export default async function PageImpressionBL({
 
   return (
     <div className="min-h-screen bg-gray-100 print:bg-white print:min-h-0">
-      <BarreOutilsImpression retour={`/livraisons`} titre={`BL ${bl.numero}`} />
+      <BarreOutilsImpression
+        retour={`/livraisons`}
+        titre={`BL ${bl.numero}`}
+        actions={
+          <Link
+            href={`/livraisons/${bl.id}`}
+            className="rounded-full px-3 py-1.5 text-[0.82rem] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            Joindre le scan
+          </Link>
+        }
+      />
 
       {/* Bandeau d'archivage — écran uniquement (print:hidden) */}
       {bl.archive_le && (

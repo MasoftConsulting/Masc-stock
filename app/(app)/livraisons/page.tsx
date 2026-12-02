@@ -125,10 +125,19 @@ export default async function PageLivraisons({
                 <div className="rounded-[calc(1.6rem-0.375rem)] bg-surface px-5 py-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)] sm:px-6">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <Link
-                      href={`/impression/bl/${bl.id}`}
+                      href={bl.scan_chemin ? `/livraisons/${bl.id}` : `/impression/bl/${bl.id}`}
                       className="group block min-w-0 flex-1"
                     >
                       <span className="font-mono text-[0.85rem] text-brand">{bl.numero}</span>
+                      {bl.scan_chemin ? (
+                        <span className="ml-2 rounded-full bg-jade/10 px-2 py-0.5 text-[0.7rem] font-medium text-jade">
+                          Scan signé
+                        </span>
+                      ) : (
+                        <span className="ml-2 rounded-full bg-amber/10 px-2 py-0.5 text-[0.7rem] font-medium text-amber">
+                          Scan en attente
+                        </span>
+                      )}
                       <p className="mt-0.5 font-display text-[1.15rem] font-semibold group-hover:text-navy-deep transition-colors">
                         {bl.client_nom}
                       </p>
@@ -150,14 +159,25 @@ export default async function PageLivraisons({
                         )}
                       </div>
 
+                      {!bl.scan_chemin && (
+                        <Link
+                          href={`/livraisons/${bl.id}`}
+                          className="rounded-full px-3 py-1.5 text-[0.8rem] text-brand hover:bg-brand/5"
+                        >
+                          Joindre le scan
+                        </Link>
+                      )}
+
                       {!bl.archive_le && (
                         <>
-                          <Link
-                            href={`/livraisons/${bl.id}/modifier`}
-                            className="rounded-full px-3 py-1.5 text-[0.8rem] text-ink-soft hover:bg-ink/5"
-                          >
-                            Modifier
-                          </Link>
+                          {!bl.scan_chemin && (
+                            <Link
+                              href={`/livraisons/${bl.id}/modifier`}
+                              className="rounded-full px-3 py-1.5 text-[0.8rem] text-ink-soft hover:bg-ink/5"
+                            >
+                              Modifier
+                            </Link>
+                          )}
                           <BoutonArchiverBL id={bl.id} />
                         </>
                       )}

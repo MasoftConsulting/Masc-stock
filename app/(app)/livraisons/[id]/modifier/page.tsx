@@ -55,10 +55,39 @@ export default async function PageModifierBL({
               Voir les archives
             </Link>
             <Link
-              href={`/impression/bl/${bl.id}`}
+              href={bl.scan_chemin ? `/livraisons/${bl.id}` : `/impression/bl/${bl.id}`}
               className="rounded-full bg-ink/5 px-5 py-2.5 text-[0.85rem] font-medium text-ink hover:bg-ink/10"
             >
               Consulter le BL
+            </Link>
+          </div>
+        </div>
+      </Reveler>
+    );
+  }
+
+  // ⚠️ Garde-fou : le scan signé fait foi, plus de modification
+  if (bl.scan_chemin) {
+    return (
+      <Reveler>
+        <header className="pt-8 md:pt-14">
+          <h1 className="font-display text-[2.4rem] font-semibold tracking-[-0.045em]">
+            BL verrouillé<br />
+            <span className="text-ink-faint">{bl.numero}</span>
+          </h1>
+        </header>
+        <div className="mt-8 rounded-2xl bg-amber/10 px-5 py-4 text-[0.9rem] text-amber">
+          <p className="font-medium">Le scan signé de ce bon de livraison est joint.</p>
+          <p className="mt-1 text-[0.85rem]">
+            Il ne peut plus être modifié ni réimprimé. Pour corriger une livraison, archivez ce BL
+            et créez-en un nouveau.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Link
+              href={`/livraisons/${bl.id}`}
+              className="rounded-full bg-ink px-5 py-2.5 text-[0.85rem] font-medium text-white hover:bg-navy-deep"
+            >
+              Voir le scan
             </Link>
           </div>
         </div>

@@ -203,6 +203,11 @@ export type BonLivraison = {
   statut: string;
   archive_le: string | null;
   archive_motif: string | null;
+  /** Scan du BL signé (bucket `bl-scans`). Renseigné = BL verrouillé. */
+  scan_chemin: string | null;
+  scan_nom: string | null;
+  scan_type: string | null;
+  scan_joint_le: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -269,6 +274,7 @@ export type SoldeClientProduit = {
  */
 export type ActionJournal =
   | "bl.creation" | "bl.modification" | "bl.suppression" | "bl.archivage" | "bl.restauration"
+  | "bl.scan" | "bl.scan_remplacement"
   | "produit.creation" | "produit.modification" | "produit.bascule" | "produit.suppression"
   | "categorie.creation" | "categorie.modification" | "categorie.bascule" | "categorie.suppression"
   | "mouvement.entree" | "mouvement.sortie" | "mouvement.inventaire" | "mouvement.annulation"
@@ -296,6 +302,8 @@ export function libelleAction(action: string): {
     case "bl.suppression":              return { libelle: "Suppression d'un bon de livraison", ton: "rouille" };
     case "bl.archivage":                return { libelle: "Archivage d'un bon de livraison", ton: "rouille" };
     case "bl.restauration":             return { libelle: "Restauration d'un bon de livraison", ton: "jade" };
+    case "bl.scan":                     return { libelle: "Scan signé joint à un bon de livraison", ton: "jade" };
+    case "bl.scan_remplacement":        return { libelle: "Remplacement du scan d'un bon de livraison", ton: "amber" };
     case "produit.creation":            return { libelle: "Création d'un produit", ton: "jade" };
     case "produit.modification":        return { libelle: "Modification d'un produit", ton: "amber" };
     case "produit.bascule":             return { libelle: "Changement de statut d'un produit", ton: "neutre" };

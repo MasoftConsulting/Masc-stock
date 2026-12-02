@@ -1,6 +1,7 @@
 import "server-only";
 import { clientSupabase, tablesPartagees } from "./supabase";
 import type { BonLivraison, BonLivraisonAvecDetails, Equipement } from "./types-stock";
+import { BUCKET_SCANS_BL } from "./scan-bl";
 
 const TABLE_BL = "bons_livraison";
 const TABLE_LIGNES = "bons_livraison_lignes";
@@ -141,4 +142,34 @@ export async function lireBonLivraison(id: string): Promise<BonLivraisonAvecDeta
     client_equipements: (equipementsRes.data ?? []) as Equipement[],
     lignes: lignesFormatees,
   } as BonLivraisonAvecDetails;
+}
+/* ------------------------------------------------------------------- scan */
+
+/** Télécharge le scan d'un BL depuis le bucket privé (null si absent). */
+export async function lireScanBL(
+  id: string,
+): Promise<{ fichier: Blob; nom: string; type: string } | null> {
+  const { data: bl, error } = await clientSupabase()
+    .from(TABLE_BL)
+    .select("scan_chemin, scan_nom, scan_type")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) console.error("[bl] lireScanBL", error.message);
+  if (!bl?.scan_chemin) return null;
+
+  const { data: fichier, error: errDl } = await clientSupabase()
+    .storage.from(BUCKET_SCANS_BL)
+    .download(bl.scan_chemin);
+
+  if (errDl || !fichier) {
+    console.error("[bl] lireScanBL - téléchargement", errDl?.message);
+    return null;
+  }
+
+  return {
+    fichier,
+    nom: bl.scan_nom ?? "scan-bl",
+    type: bl.scan_type ?? fichier.type ?? "application/octet-stream",
+  };
 }
