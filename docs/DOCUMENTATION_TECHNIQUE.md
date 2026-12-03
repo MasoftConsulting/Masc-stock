@@ -164,12 +164,17 @@ désactivés (colonne `actif`).
 
 ### 4.2 Tables de masc-fiche utilisées
 
-Schéma `public`. `clients` est **lue seulement** (id, nom, contact,
+Schéma `ficheinter` (déplacées depuis `public` par masc-fiche le
+03/12/2026). `clients` est **lue seulement** (id, nom, contact,
 telephone, email, adresse) ; `contacts` et `equipements` sont lues pour les
 BL ; `journal` reçoit l'audit des actions du stock. Ne jamais modifier leur
 schéma depuis ce projet. Autres tables présentes dans la base et à ne pas
-toucher : `contacts`, `equipements`, `journal`,
-`techniciens`, `fiches_intervention`, `codes_mfa`, `settings`, `print_points`.
+toucher : `techniciens`, `fiches_intervention`, `codes_mfa`, `settings`,
+`print_points` (toutes dans `ficheinter`).
+
+La structure complète `stock` + `ficheinter`, prête pour le projet Supabase
+« projetmasc » (wsohsmoscrbxeshumxpc), est dans
+`supabase/projetmasc/01_schema_stock_ficheinter.sql`.
 
 ### 4.3 Règles garanties par la base
 
@@ -217,6 +222,7 @@ agrégats sont calculés en SQL car l'API Supabase plafonne chaque réponse à
 | `20261006000300_annulation_compatibilite.sql` | Annulation, `compatibilite` |
 | `20261028000000_schema_stock.sql` | Déplace les objets du stock de `public` vers le schéma `stock`, droits réservés à `service_role` |
 | `20261028000100_stock_jamais_negatif.sql` | Rétablit le contrôle « stock jamais négatif » (`MS001`) perdu avec les BL |
+| `20261203000000_tables_partagees_ficheinter.sql` | `produits_avec_clients` et `details_produits_clients` lisent `ficheinter.clients` / `ficheinter.equipements` |
 
 Créer une migration : `npx supabase migration new <nom>`, écrire le SQL,
 vérifier avec `npx supabase db push --dry-run`. Procédure d'application :

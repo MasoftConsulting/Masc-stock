@@ -13,8 +13,8 @@ import { createClient } from "@supabase/supabase-js";
  * laisser croire que la base est vide.
  *
  * Les tables de la gestion de stock vivent dans le schéma `stock` (schéma
- * par défaut de ce client). Les tables partagées avec MASC Fiche restent dans
- * `public` : y accéder via `tablesPartagees()`.
+ * par défaut de ce client). Les tables partagées avec MASC Fiche vivent dans
+ * le schéma `ficheinter` (depuis le 03/12/2026) : y accéder via `tablesPartagees()`.
  */
 export function clientSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -31,9 +31,9 @@ export function clientSupabase() {
   });
 }
 
-/** Tables de MASC Fiche (schéma `public`) : clients, contacts, equipements, journal. */
+/** Tables de MASC Fiche (schéma `ficheinter`) : clients, contacts, equipements, journal. */
 export function tablesPartagees() {
-  return clientSupabase().schema("public");
+  return clientSupabase().schema("ficheinter");
 }
 
 /**
