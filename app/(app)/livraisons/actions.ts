@@ -9,6 +9,15 @@ import { BUCKET_SCANS_BL, TAILLE_MAX_SCAN, TYPES_SCAN } from "@/lib/scan-bl";
 
 export type EtatBL = { erreur?: string; token?: string; message?: string };
 
+/** Date de livraison du formulaire (AAAA-MM-JJ), jamais dans le futur. */
+function lireDateLivraison(formData: FormData): string | null {
+  const valeur = String(formData.get("date_livraison") ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valeur) || Number.isNaN(Date.parse(valeur))) return null;
+  // La base refuse aussi une date future (fuseau du serveur de base).
+  const demain = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+  return valeur < demain ? valeur : null;
+}
+
 export async function creerBLAction(
   _etat: EtatBL,
   formData: FormData,
@@ -24,8 +33,11 @@ export async function creerBLAction(
   const contactDetails = String(formData.get("contact_details") ?? "").trim() || null;
   const emisPar = String(formData.get("emis_par") ?? "").trim() || "MA SOFT";
   const signature = String(formData.get("signature_client") ?? "") || null;
+  const numeroPapier = String(formData.get("numero_papier") ?? "").trim() || null;
+  const dateLivraison = lireDateLivraison(formData);
+  if (!dateLivraison) return { erreur: "Date de livraison invalide ou dans le futur." };
 
-  let lignes: { produit_id: string; quantite: number; machine_id?: string | null }[] = [];
+  let lignes: { produit_id: string; quantite: number }[] = [];
   try {
     lignes = JSON.parse(String(formData.get("lignes_json") ?? "[]"));
   } catch {
@@ -42,6 +54,8 @@ export async function creerBLAction(
     p_emis_par: emisPar,
     p_signature: signature,
     p_lignes: lignes,
+    p_date_livraison: dateLivraison,
+    p_numero_papier: numeroPapier,
   });
   if (error) {
     console.error("[bl] creerBLAction", error.message);
@@ -63,7 +77,6 @@ export async function creerBLAction(
   revalidatePath("/produits");
   revalidatePath("/");
   revalidatePath("/journal");
-  revalidatePath("/machines");
 
   redirect(`/impression/bl/${blId}`);
 }
@@ -104,7 +117,6 @@ export async function archiverBLAction(formData: FormData) {
   revalidatePath("/produits");
   revalidatePath("/");
   revalidatePath("/journal");
-  revalidatePath("/machines");
 
   redirect("/livraisons?archive=1");
 }
@@ -141,7 +153,6 @@ export async function restaurerBLAction(formData: FormData) {
   revalidatePath("/produits");
   revalidatePath("/");
   revalidatePath("/journal");
-  revalidatePath("/machines");
 
   redirect("/livraisons?restaure=1");
 }
@@ -164,8 +175,11 @@ export async function modifierBLAction(
   const contactDetails = String(formData.get("contact_details") ?? "").trim() || null;
   const emisPar = String(formData.get("emis_par") ?? "").trim() || "MA SOFT";
   const signature = String(formData.get("signature_client") ?? "") || null;
+  const numeroPapier = String(formData.get("numero_papier") ?? "").trim() || null;
+  const dateLivraison = lireDateLivraison(formData);
+  if (!dateLivraison) return { erreur: "Date de livraison invalide ou dans le futur." };
 
-  let lignes: { produit_id: string; quantite: number; machine_id?: string | null }[] = [];
+  let lignes: { produit_id: string; quantite: number }[] = [];
   try {
     lignes = JSON.parse(String(formData.get("lignes_json") ?? "[]"));
   } catch {
@@ -191,6 +205,8 @@ export async function modifierBLAction(
     p_emis_par: emisPar,
     p_signature: signature,
     p_lignes: lignes,
+    p_date_livraison: dateLivraison,
+    p_numero_papier: numeroPapier,
   });
   if (error) {
     console.error("[bl] modifierBLAction", error.message);
@@ -209,7 +225,6 @@ export async function modifierBLAction(
   revalidatePath("/produits");
   revalidatePath("/");
   revalidatePath("/journal");
-  revalidatePath("/machines");
 
   redirect(`/impression/bl/${id}`);
 }

@@ -40,6 +40,7 @@ export default async function PageBL({ params }: { params: Promise<{ id: string 
           }
         >
           Livré le {formaterDate(bl.date_livraison)} · émis par {bl.emis_par}
+          {bl.numero_papier && <> · BL papier n° {bl.numero_papier}</>}
           {bl.archive_le && <> · <span className="text-rouille">archivé le {formaterDate(bl.archive_le)}</span></>}
         </EnTetePage>
       </Reveler>

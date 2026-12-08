@@ -7,7 +7,6 @@ import { actionFormulaire, actionSimple, type EtatAction } from "@/lib/action";
 import { champ } from "@/lib/champs";
 import { clientSupabase } from "@/lib/supabase";
 import { enregistrerJournal } from "@/lib/journal";
-import { estCategorieMachine } from "@/lib/format";
 import {
   creerProduit,
   modifierProduit,
@@ -23,30 +22,11 @@ const champsProduit = {
   description: champ.texteOptionnel,
   compatibilite: champ.texteOptionnel,
   seuil_alerte: champ.entierPositifOuNul("Le seuil d'alerte doit être un entier positif."),
-  // Case à cocher : absente du formulaire quand elle est décochée.
-  suivi_serie: z.string().optional().transform((v) => v === "on"),
 };
-
-/** Le suivi par n° de série n'est permis que dans la catégorie Imprimantes. */
-async function suiviSerieAutorise(categorieId: string | null): Promise<boolean> {
-  if (!categorieId) return false;
-  const { data } = await clientSupabase()
-    .from("categories")
-    .select("nom")
-    .eq("id", categorieId)
-    .maybeSingle();
-  return estCategorieMachine(data?.nom);
-}
-
-const MESSAGE_SUIVI_SERIE =
-  "Le suivi par numéro de série est réservé à la catégorie Imprimantes.";
 
 export const creerProduitAction = actionFormulaire(
   z.object(champsProduit),
   async (d) => {
-    if (d.suivi_serie && !(await suiviSerieAutorise(d.categorie_id))) {
-      return { erreur: MESSAGE_SUIVI_SERIE };
-    }
     const resultat = await creerProduit(d);
     if ("erreur" in resultat) return { erreur: resultat.erreur };
 
@@ -66,9 +46,6 @@ export const creerProduitAction = actionFormulaire(
 export const modifierProduitAction = actionFormulaire(
   z.object({ id: champ.id, ...champsProduit }),
   async ({ id, ...champs }) => {
-    if (champs.suivi_serie && !(await suiviSerieAutorise(champs.categorie_id))) {
-      return { erreur: MESSAGE_SUIVI_SERIE };
-    }
     const resultat = await modifierProduit(id, champs);
     if (resultat.erreur) return { erreur: resultat.erreur };
 

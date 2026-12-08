@@ -15,12 +15,7 @@ export async function soldesClient(clientId: string): Promise<SoldeClientProduit
     p_client_id: clientId,
   });
   if (error) echecLecture("inventaires-client/soldes", error);
-
-  // Les machines suivies par numéro de série ne se « consomment » pas.
-  const suivis = await clientSupabase().from("produits").select("id").eq("suivi_serie", true);
-  if (suivis.error) echecLecture("inventaires-client/suivi-serie", suivis.error);
-  const machines = new Set((suivis.data ?? []).map((p) => p.id as string));
-  return ((data ?? []) as SoldeClientProduit[]).filter((s) => !machines.has(s.produit_id));
+  return (data ?? []) as SoldeClientProduit[];
 }
 
 export async function listerInventairesClient(clientId: string): Promise<InventaireClient[]> {

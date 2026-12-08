@@ -40,15 +40,6 @@ export function normaliser(texte: string | null | undefined): string {
     .replace(/[\s\-_./]/g, "");
 }
 
-/**
- * Catégorie des machines suivies par numéro de série : son nom contient
- * « imprimante » (« Imprimantes », « Imprimante couleur »…), sans tenir compte
- * des accents ni de la casse.
- */
-export function estCategorieMachine(nomCategorie: string | null | undefined): boolean {
-  return normaliser(nomCategorie).includes("imprimante");
-}
-
 /** Vrai si le terme (déjà normalisé) apparaît dans l'un des champs. */
 export function correspond(
   termeNormalise: string,

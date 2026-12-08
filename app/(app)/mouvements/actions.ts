@@ -39,62 +39,9 @@ async function infoProduit(produitId: string): Promise<{ reference: string; nom:
   return data ?? null;
 }
 
-/** Numéros de série saisis un par ligne (ou séparés par , ;). */
-function lireNumerosSerie(texte: string | null): string[] {
-  return (texte ?? "")
-    .split(/[\r\n,;]+/)
-    .map((n) => n.trim())
-    .filter(Boolean);
-}
-
 export const creerEntreeAction = actionFormulaire(
-  z.object({
-    ...champsCommuns,
-    fournisseur: champ.texteOptionnel,
-    numeros_serie: champ.texteOptionnel,
-  }),
-  async ({ numeros_serie, ...d }) => {
-    const { data: suivi } = await clientSupabase()
-      .from("produits")
-      .select("suivi_serie")
-      .eq("id", d.produit_id)
-      .maybeSingle();
-
-    if (suivi?.suivi_serie) {
-      const numeros = lireNumerosSerie(numeros_serie);
-      if (numeros.length === 0) return { erreur: "Saisissez le numéro de série de chaque machine." };
-
-      const { data: mouvementId, error } = await clientSupabase().rpc("entree_machines", {
-        p_produit_id: d.produit_id,
-        p_numeros: numeros,
-        p_date: d.date_mouvement,
-        p_fournisseur: d.fournisseur,
-        p_note: d.note,
-      });
-      if (error) return { erreur: error.message };
-
-      const produit = await infoProduit(d.produit_id);
-      await enregistrerJournal({
-        action: "machine.entree",
-        table_cible: "mouvements",
-        ligne_id: mouvementId as string,
-        details: {
-          reference: produit?.reference ?? null,
-          nom: produit?.nom ?? null,
-          quantite: numeros.length,
-          numeros_serie: numeros,
-          fournisseur: d.fournisseur,
-        },
-      });
-
-      revaliderStock();
-      revalidatePath("/machines");
-      return {
-        token: String(mouvementId),
-        message: `Entrée enregistrée : ${numeros.length} machine${numeros.length > 1 ? "s" : ""}.`,
-      };
-    }
-
+  z.object({ ...champsCommuns, fournisseur: champ.texteOptionnel }),
+  async (d) => {
     const resultat = await creerMouvement({
       ...d,
       type: "entree",

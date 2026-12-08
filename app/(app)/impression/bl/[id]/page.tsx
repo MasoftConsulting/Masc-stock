@@ -117,6 +117,9 @@ export default async function PageImpressionBL({
               <p><span className="font-semibold text-ink">Date :</span> {formaterDate(bl.date_livraison)}</p>
               <p><span className="font-semibold text-ink">N° de commande :</span> {bl.numero_commande ?? "N/A"}</p>
               <p><span className="font-semibold text-ink">Émis par :</span> {bl.emis_par}</p>
+              {bl.numero_papier && (
+                <p><span className="font-semibold text-ink">N° BL papier :</span> {bl.numero_papier}</p>
+              )}
             </div>
             <div className="p-3 space-y-1.5">
               <p className="font-bold text-[1rem] text-ink">{bl.client_nom}</p>
@@ -161,11 +164,6 @@ export default async function PageImpressionBL({
                     <td className="py-3 px-3 text-center font-bold text-[1rem] border-r border-ink">{ligne.quantite}</td>
                     <td className="py-3 px-3">
                       <p>{ligne.produit_nom}</p>
-                      {ligne.numero_serie && (
-                        <p className="mt-0.5 font-mono text-[0.85rem] font-semibold text-ink">
-                          N° de série : {ligne.numero_serie}
-                        </p>
-                      )}
                       {ligne.produit_type && <p className="text-[0.75rem] text-ink-soft"> · {ligne.produit_type}</p>}
                       
                       {/* Modèle(s) compatible(s) — sans SN */}

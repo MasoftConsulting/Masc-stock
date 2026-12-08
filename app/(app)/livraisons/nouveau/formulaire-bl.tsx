@@ -9,11 +9,9 @@ import type {
   ProduitAvecStock,
   Contact,
   Equipement,
-  Machine,
 } from "@/lib/types-stock";
 
-/** `machineId` : n° de série choisi quand le produit est une machine suivie. */
-type Ligne = { id: string; produitId: string; quantite: number; machineId: string };
+type Ligne = { id: string; produitId: string; quantite: number };
 
 /**
  * Vérifie si un produit est compatible avec les machines d'un client.
@@ -53,7 +51,6 @@ export function FormulaireBL({
   contacts,
   produits,
   equipements,
-  machines,
   emetteur,
   blId,
   initialValues,
@@ -62,16 +59,16 @@ export function FormulaireBL({
   contacts: Contact[];
   produits: ProduitAvecStock[];
   equipements: Equipement[];
-  /** Machines sélectionnables (en stock, ou déjà sur ce BL). */
-  machines: Machine[];
   emetteur: string;
   blId?: string;
   initialValues?: {
     clientId: string;
     contactNoms: string;
     contactDetails: string;
-    lignes: { produit_id: string; quantite: number; machine_id: string | null }[];
+    lignes: { produit_id: string; quantite: number }[];
     signature: string | null;
+    dateLivraison: string;
+    numeroPapier: string;
   };
 }) {
   const actionServeur = blId ? modifierBLAction : creerBLAction;
@@ -85,14 +82,14 @@ export function FormulaireBL({
       id: crypto.randomUUID(),
       produitId: l.produit_id,
       quantite: l.quantite,
-      machineId: l.machine_id ?? "",
-    })) ?? [{ id: crypto.randomUUID(), produitId: "", quantite: 1, machineId: "" }],
+    })) ?? [{ id: crypto.randomUUID(), produitId: "", quantite: 1 }],
   );
 
   const [signature, setSignature] = useState<string | null>(
     initialValues?.signature ?? null,
   );
   const [clientId, setClientId] = useState(initialValues?.clientId ?? "");
+  const aujourdhui = new Date().toISOString().slice(0, 10);
   const [contactNoms, setContactNoms] = useState(
     initialValues?.contactNoms ?? "",
   );
@@ -133,7 +130,7 @@ export function FormulaireBL({
   const ajouterLigne = () => {
     setLignes([
       ...lignes,
-      { id: crypto.randomUUID(), produitId: "", quantite: 1, machineId: "" },
+      { id: crypto.randomUUID(), produitId: "", quantite: 1 },
     ]);
   };
 
@@ -147,34 +144,12 @@ export function FormulaireBL({
     champ: keyof Ligne,
     valeur: string | number,
   ) => {
-    setLignes(
-      lignes.map((l) => {
-        if (l.id !== id) return l;
-        const suivante = { ...l, [champ]: valeur };
-        // Changer de produit oublie le n° de série ; une machine = quantité 1.
-        if (champ === "produitId") {
-          suivante.machineId = "";
-          if (estMachine(String(valeur))) suivante.quantite = 1;
-        }
-        return suivante;
-      }),
-    );
+    setLignes(lignes.map((l) => (l.id === id ? { ...l, [champ]: valeur } : l)));
   };
-
-  const estMachine = (produitId: string) =>
-    produits.find((p) => p.id === produitId)?.suivi_serie === true;
 
   const lignesValides = lignes
     .filter((l) => l.produitId && l.quantite > 0)
-    .filter((l) => !estMachine(l.produitId) || l.machineId)
-    .map((l) =>
-      estMachine(l.produitId)
-        ? { produit_id: l.produitId, quantite: 1, machine_id: l.machineId }
-        : { produit_id: l.produitId, quantite: l.quantite, machine_id: null },
-    );
-  const machineSansSerie = lignes.some(
-    (l) => l.produitId && estMachine(l.produitId) && !l.machineId,
-  );
+    .map((l) => ({ produit_id: l.produitId, quantite: l.quantite }));
 
   // Pré-calcul des incompatibilités par ligne (Map ligneId -> machines du client)
   const incompatibilitesParLigne = new Map<string, string[]>();
@@ -190,7 +165,6 @@ export function FormulaireBL({
   const submitBloque =
     enCours ||
     lignesValides.length === 0 ||
-    machineSansSerie ||
     (aDesIncompatibilites && !forcerIncompatibilite);
 
   return (
@@ -284,6 +258,33 @@ export function FormulaireBL({
               />
             </label>
           </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <label className="block">
+              <span className="etiquette">Date de livraison *</span>
+              <input
+                type="date"
+                name="date_livraison"
+                required
+                max={aujourdhui}
+                defaultValue={initialValues?.dateLivraison ?? aujourdhui}
+                className="champ"
+              />
+              <span className="mt-1.5 block text-[0.8rem] text-ink-faint">
+                Date réelle de la livraison (antérieure si vous rattrapez un BL papier).
+              </span>
+            </label>
+            <label className="block">
+              <span className="etiquette">N° du BL papier</span>
+              <input
+                name="numero_papier"
+                className="champ font-mono"
+                placeholder="Optionnel — si un BL a été rempli à la main"
+                defaultValue={initialValues?.numeroPapier ?? ""}
+                autoComplete="off"
+              />
+            </label>
+          </div>
         </div>
       </section>
 
@@ -327,30 +328,6 @@ export function FormulaireBL({
                   </div>
                 )}
               </label>
-              {estMachine(ligne.produitId) ? (
-                <label className="block w-full sm:w-56">
-                  <span className="etiquette text-[0.65rem]">N° de série *</span>
-                  <select
-                    value={ligne.machineId}
-                    onChange={(e) => modifierLigne(ligne.id, "machineId", e.target.value)}
-                    className="champ py-2 font-mono"
-                  >
-                    <option value="">— Choisir —</option>
-                    {machines
-                      .filter(
-                        (m) =>
-                          m.produit_id === ligne.produitId &&
-                          // une machine ne figure qu'une fois sur le BL
-                          !lignes.some((o) => o.id !== ligne.id && o.machineId === m.id),
-                      )
-                      .map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.numero_serie}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ) : (
               <label className="block w-24">
                 <span className="etiquette text-[0.65rem]">Qté</span>
                 <input
@@ -363,7 +340,6 @@ export function FormulaireBL({
                   className="champ py-2 font-mono text-center"
                 />
               </label>
-              )}
               <button
                 type="button"
                 onClick={() => supprimerLigne(ligne.id)}
@@ -408,12 +384,6 @@ export function FormulaireBL({
             <span>Je confirme vouloir valider malgré cette incompatibilité.</span>
           </label>
         </div>
-      )}
-
-      {machineSansSerie && (
-        <p className="rounded-2xl bg-amber/10 px-5 py-4 text-[0.85rem] text-amber">
-          Choisissez le numéro de série de chaque machine (une ligne par machine).
-        </p>
       )}
 
       {etat.erreur && (

@@ -6,7 +6,6 @@ import { listerClients } from "@/lib/clients";
 import { listerProduitsComplet } from "@/lib/produits";
 import { listerContacts } from "@/lib/contacts";
 import { listerEquipements } from "@/lib/equipements";
-import { listerMachinesPourBL } from "@/lib/machines";
 import { formaterDate } from "@/lib/format";
 import { FormulaireBL } from "../../nouveau/formulaire-bl";
 
@@ -19,13 +18,12 @@ export default async function PageModifierBL({
 }) {
   const { id } = await params;
 
-  const [bl, clients, produits, contacts, equipements, machines] = await Promise.all([
+  const [bl, clients, produits, contacts, equipements] = await Promise.all([
     lireBonLivraison(id),
     listerClients(),
     listerProduitsComplet(),
     listerContacts(),
     listerEquipements(),
-    listerMachinesPourBL(id),
   ]);
 
   if (!bl) notFound();
@@ -116,19 +114,16 @@ export default async function PageModifierBL({
             contacts={contacts}
             produits={produitsDispo}
             equipements={equipements}
-            machines={machines}
             emetteur="Michel AMADOS"
             blId={bl.id}
             initialValues={{
               clientId: bl.client_id,
               contactNoms: bl.contact_noms ?? "",
               contactDetails: bl.contact_details ?? "",
-              lignes: bl.lignes.map((l) => ({
-                produit_id: l.produit_id,
-                quantite: l.quantite,
-                machine_id: l.machine_id,
-              })),
+              lignes: bl.lignes.map((l) => ({ produit_id: l.produit_id, quantite: l.quantite })),
               signature: bl.signature_client,
+              dateLivraison: bl.date_livraison,
+              numeroPapier: bl.numero_papier ?? "",
             }}
           />
         </div>

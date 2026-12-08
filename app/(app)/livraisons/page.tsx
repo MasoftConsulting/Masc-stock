@@ -141,6 +141,11 @@ export default async function PageLivraisons({
                       <p className="mt-0.5 font-display text-[1.15rem] font-semibold group-hover:text-navy-deep transition-colors">
                         {bl.client_nom}
                       </p>
+                      {bl.numero_papier && (
+                        <p className="text-[0.75rem] text-ink-faint">
+                          BL papier n° <span className="font-mono">{bl.numero_papier}</span>
+                        </p>
+                      )}
                     </Link>
 
                     <div className="flex items-center gap-4">

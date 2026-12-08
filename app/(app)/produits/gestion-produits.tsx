@@ -16,7 +16,7 @@ import {
   type ProduitAvecClients,
   type StatutStock,
 } from "@/lib/types-stock";
-import { correspond, estCategorieMachine, normaliser } from "@/lib/format";
+import { correspond, normaliser } from "@/lib/format";
 import { CELLULE, Carte, Grille, MessageErreur, Tableau, Tuile, Vide } from "@/components/ui";
 import { BasculeVue, useVue } from "@/components/vue";
 import { useSuccesAction } from "@/components/toasts";
@@ -233,11 +233,6 @@ function LigneProduit({
             </span>
             <div className="min-w-0">
               <span className="font-medium">{p.nom}</span>
-              {p.suivi_serie && (
-                <span className="ml-2 rounded-full bg-brand/10 px-2 py-0.5 text-[0.7rem] font-medium text-brand">
-                  N° de série
-                </span>
-              )}
               {!p.actif && <span className="ml-2 text-[0.8rem]">(désactivé)</span>}
               <span className="block text-[0.8rem] text-ink-faint">{p.categorie_nom ?? "Non classé"}</span>
             </div>
@@ -399,7 +394,7 @@ function ActionsRapides({
             <span aria-hidden="true" className="text-jade">↑</span>
             <span className="hidden lg:inline">Entrée</span>
           </Link>
-          {p.quantite > 0 && !p.suivi_serie && (
+          {p.quantite > 0 && (
             <Link
               href={`/mouvements?nouveau=sortie&produit=${p.id}`}
               className={BOUTON_DISCRET}
@@ -491,11 +486,6 @@ function ChampsProduit({
   produit?: ProduitAvecClients;
   suggestionsCompatibilite: string[];
 }) {
-  // La case « n° de série » n'existe que pour la catégorie Imprimantes.
-  const [categorieId, setCategorieId] = useState(produit?.categorie_id ?? "");
-  const categorie = categories.find((c) => c.id === categorieId);
-  const machinePossible = estCategorieMachine(categorie?.nom);
-
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -526,12 +516,7 @@ function ChampsProduit({
       <div className="grid gap-4 sm:grid-cols-[1fr_1fr_8rem]">
         <label className="block">
           <span className="etiquette">Catégorie</span>
-          <select
-            name="categorie_id"
-            value={categorieId}
-            onChange={(e) => setCategorieId(e.target.value)}
-            className="champ"
-          >
+          <select name="categorie_id" defaultValue={produit?.categorie_id ?? ""} className="champ">
             <option value="">— Non classé —</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.nom}</option>
@@ -566,25 +551,6 @@ function ChampsProduit({
           autoComplete="off"
         />
       </label>
-
-      {machinePossible && (
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-ink/[0.03] px-4 py-3">
-        <input
-          type="checkbox"
-          name="suivi_serie"
-          defaultChecked={produit?.suivi_serie ?? false}
-          className="case mt-0.5"
-        />
-        <span className="text-[0.85rem]">
-          <span className="font-medium text-ink">Machine suivie par numéro de série</span>
-          <span className="block text-ink-faint">
-            Imprimantes, copieurs… Chaque unité est saisie avec son n° de série à l&apos;entrée,
-            sort uniquement par un BL et rejoint les équipements du client. Modifiable seulement
-            quand le stock est à 0.
-          </span>
-        </span>
-      </label>
-      )}
     </>
   );
 }

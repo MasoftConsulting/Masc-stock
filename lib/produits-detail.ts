@@ -24,13 +24,8 @@ type LigneRpcProduit = {
 
 /** Liste des produits avec, en plus, le nb de clients concernés et leur stock cumulé. */
 export async function listerProduitsAvecClients(): Promise<ProduitAvecClients[]> {
-  const [{ data, error }, suivis] = await Promise.all([
-    clientSupabase().rpc("produits_avec_clients"),
-    clientSupabase().from("produits").select("id").eq("suivi_serie", true),
-  ]);
+  const { data, error } = await clientSupabase().rpc("produits_avec_clients");
   if (error) echecLecture("produits/avec-clients", error);
-  if (suivis.error) echecLecture("produits/suivi-serie", suivis.error);
-  const suiviSerie = new Set((suivis.data ?? []).map((p) => p.id as string));
 
   return ((data ?? []) as LigneRpcProduit[]).map((r) => ({
     id: r.produit_id,
@@ -42,7 +37,6 @@ export async function listerProduitsAvecClients(): Promise<ProduitAvecClients[]>
     compatibilite: r.compatibilite,
     seuil_alerte: r.seuil_alerte,
     actif: r.actif,
-    suivi_serie: suiviSerie.has(r.produit_id),
     created_at: r.created_at,
     updated_at: r.updated_at,
     quantite: Number(r.stock_ma_soft),

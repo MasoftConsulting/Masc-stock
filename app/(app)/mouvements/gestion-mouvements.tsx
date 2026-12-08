@@ -183,15 +183,10 @@ function FormulaireMouvement({
   useSuccesAction(etat, onFermer);
 
   const sortie = type === "sortie";
-  // Une machine (n° de série) ne sort que par un BL.
-  const proposes = sortie ? produits.filter((p) => !p.suivi_serie) : produits;
   const [produitId, setProduitId] = useState(
-    proposes.some((p) => p.id === produitInitial) ? produitInitial! : "",
+    produits.some((p) => p.id === produitInitial) ? produitInitial! : "",
   );
-  const produit = proposes.find((p) => p.id === produitId);
-  const machine = !sortie && produit?.suivi_serie === true;
-  const [numeros, setNumeros] = useState("");
-  const nbNumeros = numeros.split(/[\r\n,;]+/).map((n) => n.trim()).filter(Boolean).length;
+  const produit = produits.find((p) => p.id === produitId);
   const disponible = produit?.quantite ?? 0;
   const aujourdhui = new Date().toISOString().slice(0, 10);
 
@@ -225,7 +220,7 @@ function FormulaireMouvement({
               onChange={(e) => setProduitId(e.target.value)}
             >
               <option value="">— Choisir un produit —</option>
-              {proposes.map((p) => (
+              {produits.map((p) => (
                 <option key={p.id} value={p.id} disabled={sortie && p.quantite === 0}>
                   {libelleProduit(p)} — {p.quantite} en stock
                 </option>
@@ -233,16 +228,6 @@ function FormulaireMouvement({
             </select>
           </label>
 
-          {machine ? (
-            <div className="block">
-              <span className="etiquette">Quantité</span>
-              <input type="hidden" name="quantite" value={Math.max(nbNumeros, 1)} />
-              <p className="champ font-mono">{nbNumeros}</p>
-              <span className="mt-1.5 block text-[0.8rem] text-ink-faint">
-                = nombre de n° de série saisis
-              </span>
-            </div>
-          ) : (
           <label className="block">
             <span className="etiquette">Quantité *</span>
             <input
@@ -267,23 +252,7 @@ function FormulaireMouvement({
               </span>
             )}
           </label>
-          )}
         </div>
-
-        {machine && (
-          <label className="block">
-            <span className="etiquette">Numéros de série * (un par ligne)</span>
-            <textarea
-              name="numeros_serie"
-              required
-              rows={4}
-              value={numeros}
-              onChange={(e) => setNumeros(e.target.value)}
-              className="champ font-mono"
-              placeholder={"Ex.\nA7PU021012345\nA7PU021012346"}
-            />
-          </label>
-        )}
 
         <div className="grid gap-5 sm:grid-cols-2">
           <label className="block">
@@ -340,11 +309,7 @@ function FormulaireMouvement({
           </button>
           <button
             type="submit"
-            disabled={
-              enCours ||
-              (sortie && produit !== undefined && disponible === 0) ||
-              (machine && nbNumeros === 0)
-            }
+            disabled={enCours || (sortie && produit !== undefined && disponible === 0)}
             className="rounded-full bg-ink px-5 py-2.5 text-[0.9rem] font-medium text-white transition-all duration-500 ease-mass hover:bg-navy-deep active:scale-[0.97] disabled:opacity-60"
           >
             {enCours ? "Enregistrement…" : sortie ? "Enregistrer la sortie" : "Enregistrer l'entrée"}

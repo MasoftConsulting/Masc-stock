@@ -3,7 +3,6 @@ import { listerClients } from "@/lib/clients";
 import { listerProduitsComplet } from "@/lib/produits";
 import { listerContacts } from "@/lib/contacts";
 import { listerEquipements } from "@/lib/equipements";
-import { listerMachinesPourBL } from "@/lib/machines";
 import { lireSession } from "@/lib/session";
 import { FormulaireBL } from "./formulaire-bl";
 
@@ -12,12 +11,11 @@ export const dynamic = "force-dynamic";
 export default async function PageNouveauBL() {
   const session = await lireSession();
 
-  const [clients, produits, contacts, equipements, machines] = await Promise.all([
+  const [clients, produits, contacts, equipements] = await Promise.all([
     listerClients(),
     listerProduitsComplet(),
     listerContacts(),
     listerEquipements(),
-    listerMachinesPourBL(),
   ]);
 
   const produitsDispo = produits.filter((p) => p.actif && p.quantite > 0);
@@ -38,7 +36,6 @@ export default async function PageNouveauBL() {
             contacts={contacts}
             produits={produitsDispo}
             equipements={equipements}
-            machines={machines}
             emetteur="Michel AMADOS"
           />
         </div>
