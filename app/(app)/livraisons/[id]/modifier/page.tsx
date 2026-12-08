@@ -95,7 +95,7 @@ export default async function PageModifierBL({
     );
   }
 
-  const produitsDispo = produits.filter((p) => p.actif);
+  const produitsDispo = produits.filter((p) => p.actif && !p.interne);
 
   return (
     <>

@@ -67,7 +67,7 @@ export async function creerProduit(
 
 export async function modifierProduit(
   id: string,
-  champs: Partial<ChampsProduit & { actif: boolean }>,
+  champs: Partial<Omit<ChampsProduit, "interne"> & { actif: boolean }>,
 ): Promise<{ erreur?: string }> {
   const supabase = clientSupabase();
 

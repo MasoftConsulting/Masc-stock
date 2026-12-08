@@ -69,10 +69,11 @@ export async function lireTableauDeBord(): Promise<TableauDeBord> {
     listerProduitsComplet(),
     syntheseMouvements(periode),
     listerClientsAvecResume(periode),
-    listerMouvements({ limite: 6 }),
+    listerMouvements({ limite: 6, interne: false }),
   ]);
 
-  const actifs = produits.filter((p) => p.actif);
+  // Les fournitures internes (gourdes, badges…) ont leur propre onglet.
+  const actifs = produits.filter((p) => p.actif && !p.interne);
   const statut = (p: ProduitAvecStock) => statutStock(p.quantite, p.seuil_alerte);
 
   const alertes = actifs

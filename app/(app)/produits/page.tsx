@@ -7,6 +7,8 @@ import {
   listerProduitsAvecClients,
   listerDetailsClientsProduits,
 } from "@/lib/produits-detail";
+import { OngletsStock } from "@/components/onglets-stock";
+import { filtrerParVue, lireVueStock } from "@/lib/stock-interne";
 import { GestionProduits } from "./gestion-produits";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function PageProduits({ searchParams }: PageProps<"/produits">) {
   const sp = await searchParams;
   const erreur = typeof sp.erreur === "string" ? sp.erreur : undefined;
+  const vue = lireVueStock(sp.stock);
 
   const [produits, categories, equipements, detailsParProduit] = await Promise.all([
     listerProduitsAvecClients(),
@@ -28,9 +31,11 @@ export default async function PageProduits({ searchParams }: PageProps<"/produit
     <>
       <Reveler>
         <EnTetePage rubrique="Référentiel" titre="Produits">
-          Toutes les références consommables que vous stockez, avec le stock
-          disponible chez vous et chez vos clients.
+          {vue === "interne"
+            ? "Fournitures propres à MA SOFT (gourdes, badges…) : elles ne sont jamais livrées aux clients."
+            : "Toutes les références consommables que vous stockez, avec le stock disponible chez vous et chez vos clients."}
         </EnTetePage>
+        <OngletsStock chemin="/produits" vue={vue} />
       </Reveler>
 
       {sp.supprime && <Bandeau ton="succes">Produit supprimé.</Bandeau>}
@@ -39,7 +44,9 @@ export default async function PageProduits({ searchParams }: PageProps<"/produit
       <Reveler delai={90}>
         <div className="mt-10">
           <GestionProduits
-            produits={produits}
+            key={vue}
+            interne={vue === "interne"}
+            produits={filtrerParVue(produits, vue)}
             categories={categories}
             suggestionsCompatibilite={suggestionsCompatibilite}
             detailsParProduit={detailsParProduit}

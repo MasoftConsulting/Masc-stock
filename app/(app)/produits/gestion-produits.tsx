@@ -44,11 +44,14 @@ export function GestionProduits({
   categories,
   suggestionsCompatibilite,
   detailsParProduit,
+  interne = false,
 }: {
   produits: ProduitAvecClients[];
   categories: Categorie[];
   suggestionsCompatibilite: string[];
   detailsParProduit: Record<string, DetailProduitClient[]>;
+  /** Onglet « Fournitures internes » : les produits créés ici sont internes. */
+  interne?: boolean;
 }) {
   const [vue, setVue] = useVue("produits");
   const [creation, setCreation] = useState(produits.length === 0);
@@ -97,6 +100,7 @@ export function GestionProduits({
 
       {creation && (
         <BlocCreation
+          interne={interne}
           categories={categories}
           suggestionsCompatibilite={suggestionsCompatibilite}
           onFermer={() => setCreation(false)}
@@ -387,7 +391,7 @@ function ActionsRapides({
       {p.actif && (
         <>
           <Link
-            href={`/mouvements?nouveau=entree&produit=${p.id}`}
+            href={`/mouvements?nouveau=entree&produit=${p.id}${p.interne ? "&stock=interne" : ""}`}
             className={BOUTON_DISCRET}
             title="Enregistrer une entrée"
           >
@@ -396,7 +400,7 @@ function ActionsRapides({
           </Link>
           {p.quantite > 0 && (
             <Link
-              href={`/mouvements?nouveau=sortie&produit=${p.id}`}
+              href={`/mouvements?nouveau=sortie&produit=${p.id}${p.interne ? "&stock=interne" : ""}`}
               className={BOUTON_DISCRET}
               title="Enregistrer une sortie"
             >
@@ -481,10 +485,13 @@ function ChampsProduit({
   categories,
   produit,
   suggestionsCompatibilite,
+  interne = false,
 }: {
   categories: Categorie[];
   produit?: ProduitAvecClients;
   suggestionsCompatibilite: string[];
+  /** Fourniture interne : pas d'imprimantes compatibles. */
+  interne?: boolean;
 }) {
   return (
     <>
@@ -523,10 +530,14 @@ function ChampsProduit({
             ))}
           </select>
         </label>
-        <ChampCompatibilite
-          defaultValue={produit?.compatibilite ?? ""}
-          suggestions={suggestionsCompatibilite}
-        />
+        {interne ? (
+          <span />
+        ) : (
+          <ChampCompatibilite
+            defaultValue={produit?.compatibilite ?? ""}
+            suggestions={suggestionsCompatibilite}
+          />
+        )}
         <label className="block">
           <span className="etiquette">Seuil d&apos;alerte</span>
           <input
@@ -558,10 +569,12 @@ function ChampsProduit({
 /* --------------------------------------------------------- création */
 
 function BlocCreation({
+  interne,
   categories,
   suggestionsCompatibilite,
   onFermer,
 }: {
+  interne: boolean;
   categories: Categorie[];
   suggestionsCompatibilite: string[];
   onFermer: () => void;
@@ -573,7 +586,9 @@ function BlocCreation({
     <Carte>
       <header className="mb-6 flex items-start justify-between gap-4 border-b border-hairline pb-5">
         <div>
-          <h2 className="font-display text-[1.2rem] font-semibold tracking-[-0.03em]">Ajouter un produit</h2>
+          <h2 className="font-display text-[1.2rem] font-semibold tracking-[-0.03em]">
+            {interne ? "Ajouter une fourniture interne" : "Ajouter un produit"}
+          </h2>
           <p className="mt-1 text-[0.85rem] text-ink-faint">
             La référence doit être unique. Le stock démarre à 0 : faites ensuite une entrée.
           </p>
@@ -584,7 +599,12 @@ function BlocCreation({
       </header>
 
       <form key={etat.token ?? "vierge"} action={action} className="space-y-4">
-        <ChampsProduit categories={categories} suggestionsCompatibilite={suggestionsCompatibilite} />
+        <input type="hidden" name="interne" value={interne ? "1" : "0"} />
+        <ChampsProduit
+          categories={categories}
+          suggestionsCompatibilite={suggestionsCompatibilite}
+          interne={interne}
+        />
         {etat.erreur && <MessageErreur>{etat.erreur}</MessageErreur>}
         <div className="flex justify-end pt-1">
           <button
@@ -628,6 +648,7 @@ function PanneauEdition({
           categories={categories}
           produit={produit}
           suggestionsCompatibilite={suggestionsCompatibilite}
+          interne={produit.interne}
         />
         {etat.erreur && <MessageErreur>{etat.erreur}</MessageErreur>}
         <div className="flex justify-end gap-2">

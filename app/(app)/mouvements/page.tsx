@@ -3,6 +3,8 @@ import { Bandeau, EnTetePage } from "@/components/ui";
 import { listerMouvements } from "@/lib/mouvements";
 import { listerProduitsComplet } from "@/lib/produits";
 import { listerClients } from "@/lib/clients";
+import { OngletsStock } from "@/components/onglets-stock";
+import { filtrerParVue, lireVueStock } from "@/lib/stock-interne";
 import { GestionMouvements } from "./gestion-mouvements";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +12,10 @@ export const dynamic = "force-dynamic";
 export default async function PageMouvements({ searchParams }: PageProps<"/mouvements">) {
   const sp = await searchParams;
   const texte = (cle: string) => (typeof sp[cle] === "string" ? (sp[cle] as string) : undefined);
+  const vue = lireVueStock(sp.stock);
 
   const [mouvements, produits, clients] = await Promise.all([
-    listerMouvements({ limite: 200 }),
+    listerMouvements({ limite: 200, interne: vue === "interne" }),
     listerProduitsComplet(),
     listerClients(),
   ]);
@@ -35,6 +38,7 @@ export default async function PageMouvements({ searchParams }: PageProps<"/mouve
           calculé à partir de ces mouvements ; une erreur se corrige en
           annulant le mouvement.
         </EnTetePage>
+        <OngletsStock chemin="/mouvements" vue={vue} />
       </Reveler>
 
       {inventaire > 0 && (
@@ -48,9 +52,10 @@ export default async function PageMouvements({ searchParams }: PageProps<"/mouve
       <Reveler delai={90}>
         <div className="mt-10">
           <GestionMouvements
-            key={nouveau ? `${nouveau}-${texte("produit")}` : "journal"}
+            key={`${vue}-${nouveau ? `${nouveau}-${texte("produit")}` : "journal"}`}
+            interne={vue === "interne"}
             mouvements={mouvements}
-            produits={produits}
+            produits={filtrerParVue(produits, vue)}
             clients={clients}
             initial={initial}
           />

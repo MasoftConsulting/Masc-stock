@@ -18,6 +18,8 @@ export type FiltresMouvements = {
   jusqua?: string;
   /** Exclut les mouvements annulés (fiches client). */
   horsAnnules?: boolean;
+  /** true : fournitures internes seulement ; false : consommables / imprimantes seulement. */
+  interne?: boolean;
   /** Nombre maximum d'entrées à retourner. Par défaut 200. */
   limite?: number;
 };
@@ -37,7 +39,9 @@ export async function listerMouvements(
   let requete = clientSupabase()
     .from(TABLE)
     .select(
-      "*, produits (reference, nom)",
+      filtres.interne === undefined
+        ? "*, produits (reference, nom)"
+        : "*, produits!inner (reference, nom, interne)",
     )
     .order("date_mouvement", { ascending: false })
     .order("created_at", { ascending: false })
@@ -49,6 +53,7 @@ export async function listerMouvements(
   if (filtres.depuis) requete = requete.gte("date_mouvement", filtres.depuis);
   if (filtres.jusqua) requete = requete.lte("date_mouvement", filtres.jusqua);
   if (filtres.horsAnnules) requete = requete.is("annule_par", null);
+  if (filtres.interne !== undefined) requete = requete.eq("produits.interne", filtres.interne);
 
   const { data, error } = await requete;
 

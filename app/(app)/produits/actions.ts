@@ -25,7 +25,11 @@ const champsProduit = {
 };
 
 export const creerProduitAction = actionFormulaire(
-  z.object(champsProduit),
+  z.object({
+    ...champsProduit,
+    // Fixé à la création (onglet « Fournitures internes ») ; jamais modifié ensuite.
+    interne: z.enum(["0", "1"]).optional().transform((v) => v === "1"),
+  }),
   async (d) => {
     const resultat = await creerProduit(d);
     if ("erreur" in resultat) return { erreur: resultat.erreur };

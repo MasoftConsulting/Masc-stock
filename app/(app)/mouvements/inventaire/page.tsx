@@ -2,13 +2,16 @@ import Link from "next/link";
 import { Reveler } from "@/components/reveler";
 import { EnTetePage } from "@/components/ui";
 import { listerProduitsComplet } from "@/lib/produits";
+import { OngletsStock } from "@/components/onglets-stock";
+import { filtrerParVue, lireVueStock } from "@/lib/stock-interne";
 import { GestionInventaire } from "./gestion-inventaire";
 
 export const dynamic = "force-dynamic";
 
-export default async function PageInventaire() {
+export default async function PageInventaire({ searchParams }: PageProps<"/mouvements/inventaire">) {
+  const vue = lireVueStock((await searchParams).stock);
   const produits = await listerProduitsComplet();
-  const actifs = produits.filter((p) => p.actif);
+  const actifs = filtrerParVue(produits, vue).filter((p) => p.actif);
 
   return (
     <>
@@ -18,7 +21,7 @@ export default async function PageInventaire() {
           titre="Inventaire"
           avant={
             <Link
-              href="/mouvements"
+              href={vue === "interne" ? "/mouvements?stock=interne" : "/mouvements"}
               className="inline-flex items-center gap-2 text-[0.9rem] text-ink-soft transition-colors duration-500 ease-mass hover:text-ink"
             >
               <span aria-hidden="true">←</span> Mouvements
@@ -28,11 +31,12 @@ export default async function PageInventaire() {
           Saisissez les quantités réellement comptées. Un ajustement sera créé
           pour chaque écart avec le stock au moment de la validation.
         </EnTetePage>
+        <OngletsStock chemin="/mouvements/inventaire" vue={vue} />
       </Reveler>
 
       <Reveler delai={90}>
         <div className="mt-10">
-          <GestionInventaire produits={actifs} />
+          <GestionInventaire key={vue} produits={actifs} />
         </div>
       </Reveler>
     </>

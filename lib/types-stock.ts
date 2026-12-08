@@ -33,6 +33,8 @@ export type Produit = {
   compatibilite: string | null;
   seuil_alerte: number;
   actif: boolean;
+  /** Fourniture interne MA SOFT (gourdes, badges…), jamais livrée à un client. */
+  interne: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -49,6 +51,7 @@ export type ChampsProduit = {
   description: string | null;
   compatibilite: string | null;
   seuil_alerte: number;
+  interne: boolean;
 };
 
 /* ------------------------------------------------------------ calcul stock */

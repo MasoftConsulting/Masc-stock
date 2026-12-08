@@ -74,9 +74,23 @@ export const creerEntreeAction = actionFormulaire(
 export const creerSortieAction = actionFormulaire(
   z.object({
     ...champsCommuns,
-    client_id: z.uuid({ error: "Sélectionnez un client." }),
+    client_id: champ.idOptionnel,
   }),
   async (d) => {
+    // Fourniture interne : sortie sans client, motif obligatoire.
+    // Consommable / imprimante : client obligatoire.
+    const { data: info } = await clientSupabase()
+      .from("produits")
+      .select("interne")
+      .eq("id", d.produit_id)
+      .maybeSingle();
+    if (info?.interne) {
+      if (d.client_id) return { erreur: "Une fourniture interne ne sort pas vers un client." };
+      if (!d.note) return { erreur: "Indiquez à qui la fourniture est remise ou le motif." };
+    } else if (!d.client_id) {
+      return { erreur: "Sélectionnez un client." };
+    }
+
     const resultat = await creerMouvement({
       ...d,
       type: "sortie",

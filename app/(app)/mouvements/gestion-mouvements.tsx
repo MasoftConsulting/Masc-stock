@@ -36,7 +36,10 @@ export function GestionMouvements({
   produits,
   clients,
   initial,
+  interne = false,
 }: {
+  /** Onglet « Fournitures internes » : sortie sans client (usage interne). */
+  interne?: boolean;
   mouvements: MouvementAvecDetails[];
   produits: ProduitAvecStock[];
   clients: Client[];
@@ -54,12 +57,13 @@ export function GestionMouvements({
 
   return (
     <div className="space-y-6">
-      <BarreActions ouvert={ouvert} setOuvert={setOuvert} />
+      <BarreActions ouvert={ouvert} setOuvert={setOuvert} interne={interne} />
 
       {ouvert && (
         <FormulaireMouvement
           key={ouvert}
           type={ouvert}
+          interne={interne}
           produits={actifs}
           clients={clients}
           produitInitial={ouvert === initial?.type ? initial.produitId : undefined}
@@ -77,9 +81,11 @@ export function GestionMouvements({
 function BarreActions({
   ouvert,
   setOuvert,
+  interne,
 }: {
   ouvert: Saisie | null;
   setOuvert: (v: Saisie | null) => void;
+  interne: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -96,11 +102,11 @@ function BarreActions({
         onClick={() => setOuvert(ouvert === "sortie" ? null : "sortie")}
         symbole="↓"
         label="Nouvelle sortie"
-        description="Livraison à un client"
+        description={interne ? "Usage interne (remis à…)" : "Livraison à un client"}
         ton="amber"
       />
       <Link
-        href="/mouvements/inventaire"
+        href={interne ? "/mouvements/inventaire?stock=interne" : "/mouvements/inventaire"}
         className="flex items-center gap-3 rounded-full bg-white/45 px-5 py-3 text-[0.9rem] font-medium text-ink ring-1 shadow-flottant ring-white/60 transition-all duration-500 ease-mass hover:bg-white/80"
       >
         <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-ink/5">
@@ -165,12 +171,14 @@ function libelleProduit(p: ProduitAvecStock): string {
 
 function FormulaireMouvement({
   type,
+  interne,
   produits,
   clients,
   produitInitial,
   onFermer,
 }: {
   type: Saisie;
+  interne: boolean;
   produits: ProduitAvecStock[];
   clients: Client[];
   produitInitial?: string;
@@ -202,7 +210,9 @@ function FormulaireMouvement({
           </h2>
           <p className="mt-1 text-[0.85rem] text-ink-faint">
             {sortie
-              ? "Livraison d'un consommable à un client."
+              ? interne
+                ? "Fourniture remise en interne (employé, événement…)."
+                : "Livraison d'un consommable à un client."
               : "Réception d'une livraison fournisseur."}
           </p>
         </div>
@@ -267,7 +277,12 @@ function FormulaireMouvement({
             />
           </label>
 
-          {sortie ? (
+          {sortie && interne ? (
+            <div className="block">
+              <span className="etiquette">Destination</span>
+              <p className="champ text-ink-soft">Usage interne MA SOFT</p>
+            </div>
+          ) : sortie ? (
             <label className="block">
               <span className="etiquette">Client *</span>
               <select name="client_id" className="champ" required defaultValue="">
@@ -288,11 +303,16 @@ function FormulaireMouvement({
         </div>
 
         <label className="block">
-          <span className="etiquette">Note</span>
+          <span className="etiquette">{sortie && interne ? "Remis à / motif *" : "Note"}</span>
           <input
             name="note"
+            required={sortie && interne}
             className="champ"
-            placeholder="Optionnel — n° de bon de livraison, précision…"
+            placeholder={
+              sortie && interne
+                ? "Ex. Remis à Jean · Salon du 12/12"
+                : "Optionnel — n° de bon de livraison, précision…"
+            }
             autoComplete="off"
           />
         </label>
@@ -481,7 +501,7 @@ function LigneMouvement({ mouvement: m }: { mouvement: MouvementAvecDetails }) {
         >
           {formaterDelta(nature.delta)}
         </td>
-        <td className={`${CELLULE} hidden text-ink-soft sm:table-cell`}>{m.client_nom ?? m.fournisseur ?? "—"}</td>
+        <td className={`${CELLULE} hidden text-ink-soft sm:table-cell`}>{m.client_nom ?? m.fournisseur ?? (m.type === "sortie" && !m.annulation_de ? "Usage interne" : "—")}</td>
         <td
           className={`${CELLULE} hidden max-w-56 truncate text-[0.85rem] text-ink-faint sm:table-cell`}
           title={m.note ?? undefined}

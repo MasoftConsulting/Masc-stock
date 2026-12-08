@@ -18,7 +18,8 @@ export default async function PageNouveauBL() {
     listerEquipements(),
   ]);
 
-  const produitsDispo = produits.filter((p) => p.actif && p.quantite > 0);
+  // Les fournitures internes ne se livrent pas aux clients.
+  const produitsDispo = produits.filter((p) => p.actif && !p.interne && p.quantite > 0);
 
   return (
     <>
