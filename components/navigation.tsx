@@ -12,6 +12,7 @@ const LIENS = [
   { href: "/mouvements", label: "Mouvements" },
   { href: "/journal", label: "Journal" },
   { href: "/livraisons", label: "Livraisons" },
+  { href: "/machines", label: "Machines" },
   { href: "/clients", label: "Clients" },
 ];
 

@@ -95,7 +95,7 @@ export async function lireBonLivraison(id: string): Promise<BonLivraisonAvecDeta
   const [lignesRes, clientRes, equipementsRes] = await Promise.all([
     clientSupabase()
       .from(TABLE_LIGNES)
-      .select("*, produits (reference, nom, categorie_id, description, compatibilite, categories (nom))")
+      .select("*, produits (reference, nom, categorie_id, description, compatibilite, categories (nom)), machines!bons_livraison_lignes_machine_id_fkey (numero_serie)")
       .eq("bl_id", id),
     tablesPartagees()
       .from("clients")
@@ -123,6 +123,7 @@ export async function lireBonLivraison(id: string): Promise<BonLivraisonAvecDeta
       compatibilite: string | null;
       categories: { nom: string } | null;
     } | null;
+    machines: { numero_serie: string } | null;
   };
 
   const lignesFormatees = (lignesRes.data as unknown as LigneBrute[]).map((l) => ({
@@ -131,6 +132,7 @@ export async function lireBonLivraison(id: string): Promise<BonLivraisonAvecDeta
     produit_nom: l.produits?.nom ?? "Produit supprimé",
     produit_type: l.produits?.categories?.nom ?? l.produits?.description ?? "Générique",
     produit_compatibilite: l.produits?.compatibilite ?? null,
+    numero_serie: l.machines?.numero_serie ?? null,
   }));
 
   const client = clientRes.data as { nom: string; adresse: string | null } | null;

@@ -22,6 +22,8 @@ const champsProduit = {
   description: champ.texteOptionnel,
   compatibilite: champ.texteOptionnel,
   seuil_alerte: champ.entierPositifOuNul("Le seuil d'alerte doit être un entier positif."),
+  // Case à cocher : absente du formulaire quand elle est décochée.
+  suivi_serie: z.string().optional().transform((v) => v === "on"),
 };
 
 export const creerProduitAction = actionFormulaire(

@@ -233,6 +233,11 @@ function LigneProduit({
             </span>
             <div className="min-w-0">
               <span className="font-medium">{p.nom}</span>
+              {p.suivi_serie && (
+                <span className="ml-2 rounded-full bg-brand/10 px-2 py-0.5 text-[0.7rem] font-medium text-brand">
+                  N° de série
+                </span>
+              )}
               {!p.actif && <span className="ml-2 text-[0.8rem]">(désactivé)</span>}
               <span className="block text-[0.8rem] text-ink-faint">{p.categorie_nom ?? "Non classé"}</span>
             </div>
@@ -394,7 +399,7 @@ function ActionsRapides({
             <span aria-hidden="true" className="text-jade">↑</span>
             <span className="hidden lg:inline">Entrée</span>
           </Link>
-          {p.quantite > 0 && (
+          {p.quantite > 0 && !p.suivi_serie && (
             <Link
               href={`/mouvements?nouveau=sortie&produit=${p.id}`}
               className={BOUTON_DISCRET}
@@ -550,6 +555,23 @@ function ChampsProduit({
           placeholder="Optionnel"
           autoComplete="off"
         />
+      </label>
+
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-ink/[0.03] px-4 py-3">
+        <input
+          type="checkbox"
+          name="suivi_serie"
+          defaultChecked={produit?.suivi_serie ?? false}
+          className="case mt-0.5"
+        />
+        <span className="text-[0.85rem]">
+          <span className="font-medium text-ink">Machine suivie par numéro de série</span>
+          <span className="block text-ink-faint">
+            Imprimantes, copieurs… Chaque unité est saisie avec son n° de série à l&apos;entrée,
+            sort uniquement par un BL et rejoint les équipements du client. Modifiable seulement
+            quand le stock est à 0.
+          </span>
+        </span>
       </label>
     </>
   );

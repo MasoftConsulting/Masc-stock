@@ -25,7 +25,7 @@ export async function creerBLAction(
   const emisPar = String(formData.get("emis_par") ?? "").trim() || "MA SOFT";
   const signature = String(formData.get("signature_client") ?? "") || null;
 
-  let lignes: { produit_id: string; quantite: number }[] = [];
+  let lignes: { produit_id: string; quantite: number; machine_id?: string | null }[] = [];
   try {
     lignes = JSON.parse(String(formData.get("lignes_json") ?? "[]"));
   } catch {
@@ -63,6 +63,7 @@ export async function creerBLAction(
   revalidatePath("/produits");
   revalidatePath("/");
   revalidatePath("/journal");
+  revalidatePath("/machines");
 
   redirect(`/impression/bl/${blId}`);
 }
@@ -103,6 +104,7 @@ export async function archiverBLAction(formData: FormData) {
   revalidatePath("/produits");
   revalidatePath("/");
   revalidatePath("/journal");
+  revalidatePath("/machines");
 
   redirect("/livraisons?archive=1");
 }
@@ -139,6 +141,7 @@ export async function restaurerBLAction(formData: FormData) {
   revalidatePath("/produits");
   revalidatePath("/");
   revalidatePath("/journal");
+  revalidatePath("/machines");
 
   redirect("/livraisons?restaure=1");
 }
@@ -162,7 +165,7 @@ export async function modifierBLAction(
   const emisPar = String(formData.get("emis_par") ?? "").trim() || "MA SOFT";
   const signature = String(formData.get("signature_client") ?? "") || null;
 
-  let lignes: { produit_id: string; quantite: number }[] = [];
+  let lignes: { produit_id: string; quantite: number; machine_id?: string | null }[] = [];
   try {
     lignes = JSON.parse(String(formData.get("lignes_json") ?? "[]"));
   } catch {
@@ -206,6 +209,7 @@ export async function modifierBLAction(
   revalidatePath("/produits");
   revalidatePath("/");
   revalidatePath("/journal");
+  revalidatePath("/machines");
 
   redirect(`/impression/bl/${id}`);
 }

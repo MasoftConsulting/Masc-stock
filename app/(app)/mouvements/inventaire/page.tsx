@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 export default async function PageInventaire() {
   const produits = await listerProduitsComplet();
-  const actifs = produits.filter((p) => p.actif);
+  // Le stock des machines (n° de série) ne s'ajuste pas par inventaire.
+  const actifs = produits.filter((p) => p.actif && !p.suivi_serie);
 
   return (
     <>
