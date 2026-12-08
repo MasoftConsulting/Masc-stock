@@ -16,7 +16,7 @@ import {
   type ProduitAvecClients,
   type StatutStock,
 } from "@/lib/types-stock";
-import { correspond, normaliser } from "@/lib/format";
+import { correspond, estCategorieMachine, normaliser } from "@/lib/format";
 import { CELLULE, Carte, Grille, MessageErreur, Tableau, Tuile, Vide } from "@/components/ui";
 import { BasculeVue, useVue } from "@/components/vue";
 import { useSuccesAction } from "@/components/toasts";
@@ -491,6 +491,11 @@ function ChampsProduit({
   produit?: ProduitAvecClients;
   suggestionsCompatibilite: string[];
 }) {
+  // La case « n° de série » n'existe que pour la catégorie Imprimantes.
+  const [categorieId, setCategorieId] = useState(produit?.categorie_id ?? "");
+  const categorie = categories.find((c) => c.id === categorieId);
+  const machinePossible = estCategorieMachine(categorie?.nom);
+
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -521,7 +526,12 @@ function ChampsProduit({
       <div className="grid gap-4 sm:grid-cols-[1fr_1fr_8rem]">
         <label className="block">
           <span className="etiquette">Catégorie</span>
-          <select name="categorie_id" defaultValue={produit?.categorie_id ?? ""} className="champ">
+          <select
+            name="categorie_id"
+            value={categorieId}
+            onChange={(e) => setCategorieId(e.target.value)}
+            className="champ"
+          >
             <option value="">— Non classé —</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.nom}</option>
@@ -557,6 +567,7 @@ function ChampsProduit({
         />
       </label>
 
+      {machinePossible && (
       <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-ink/[0.03] px-4 py-3">
         <input
           type="checkbox"
@@ -573,6 +584,7 @@ function ChampsProduit({
           </span>
         </span>
       </label>
+      )}
     </>
   );
 }
