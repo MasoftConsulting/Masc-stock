@@ -117,90 +117,92 @@ export default async function PageTableauDeBord() {
           </Carte>
         </Reveler>
 
-        <Reveler delai={160}>
-          <Carte>
-            <TitreSection
-              titre="Meilleurs clients"
-              detail="Unités livrées ce mois-ci."
-              action={
-                <Link href="/clients?periode=mois" className={LIEN_DISCRET}>
-                  Tous les clients
-                </Link>
-              }
-            />
-            {tdb.meilleursClients.length === 0 ? (
-              <Vide>Aucune livraison ce mois-ci.</Vide>
-            ) : (
-              <ol className="divide-y divide-hairline">
-                {tdb.meilleursClients.map((c, i) => (
-                  <li key={c.id}>
-                    <Link
-                      href={`/clients/${c.id}?periode=mois`}
-                      className="flex items-center gap-3 py-3 transition-colors duration-500 ease-mass hover:text-navy"
-                    >
-                      <span className="w-4 font-mono text-[0.8rem] text-ink-faint">
-                        {i + 1}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-[0.88rem]">{c.nom}</span>
-                      <span className="font-display text-[1.05rem] font-semibold">
-                        {formaterNombre(c.unites)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Carte>
-        </Reveler>
-      </div>
+        <div className="flex flex-col gap-6">
+          <Reveler delai={160}>
+            <Carte>
+              <TitreSection
+                titre="Meilleurs clients"
+                detail="Unités livrées ce mois-ci."
+                action={
+                  <Link href="/clients?periode=mois" className={LIEN_DISCRET}>
+                    Tous les clients
+                  </Link>
+                }
+              />
+              {tdb.meilleursClients.length === 0 ? (
+                <Vide>Aucune livraison ce mois-ci.</Vide>
+              ) : (
+                <ol className="divide-y divide-hairline">
+                  {tdb.meilleursClients.map((c, i) => (
+                    <li key={c.id}>
+                      <Link
+                        href={`/clients/${c.id}?periode=mois`}
+                        className="flex items-center gap-3 py-3 transition-colors duration-500 ease-mass hover:text-navy"
+                      >
+                        <span className="w-4 font-mono text-[0.8rem] text-ink-faint">
+                          {i + 1}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[0.88rem]">{c.nom}</span>
+                        <span className="font-display text-[1.05rem] font-semibold">
+                          {formaterNombre(c.unites)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Carte>
+          </Reveler>
 
-      <Reveler delai={200}>
-        <Carte className="mt-6">
-          <TitreSection
-            titre="Derniers mouvements"
-            action={
-              <Link href="/mouvements" className={LIEN_DISCRET}>
-                Journal complet
-              </Link>
-            }
-          />
-          {tdb.derniersMouvements.length === 0 ? (
-            <Vide>Aucun mouvement enregistré.</Vide>
-          ) : (
-            <ul className="divide-y divide-hairline">
-              {tdb.derniersMouvements.map((m) => {
-                const nature = natureMouvement(m);
-                const annule = m.annule_par !== null;
-                return (
-                  <li key={m.id} className={`flex items-center gap-4 py-3 ${annule ? "opacity-60" : ""}`}>
-                    <span
-                      aria-hidden="true"
-                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.9rem] ${PASTILLE[nature.ton]}`}
-                    >
-                      {nature.symbole}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[0.9rem]">
-                        <span className="font-mono text-[0.8rem] text-brand">{m.produit_reference}</span>{" "}
-                        {m.produit_nom}
-                      </p>
-                      <p className="text-[0.82rem] text-ink-faint">
-                        {nature.libelle}
-                        {annule && " (annulée)"} · {formaterDate(m.date_mouvement)}
-                        {m.client_nom && ` · ${m.client_nom}`}
-                        {m.fournisseur && ` · ${m.fournisseur}`}
-                      </p>
-                    </div>
-                    <span className={`font-display text-[1.05rem] font-semibold ${annule ? "line-through" : ""}`}>
-                      {formaterDelta(nature.delta)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Carte>
-      </Reveler>
+          <Reveler delai={200}>
+            <Carte>
+              <TitreSection
+                titre="Derniers mouvements"
+                action={
+                  <Link href="/mouvements" className={LIEN_DISCRET}>
+                    Journal complet
+                  </Link>
+                }
+              />
+              {tdb.derniersMouvements.length === 0 ? (
+                <Vide>Aucun mouvement enregistré.</Vide>
+              ) : (
+                <ul className="divide-y divide-hairline">
+                  {tdb.derniersMouvements.map((m) => {
+                    const nature = natureMouvement(m);
+                    const annule = m.annule_par !== null;
+                    return (
+                      <li key={m.id} className={`flex items-center gap-4 py-3 ${annule ? "opacity-60" : ""}`}>
+                        <span
+                          aria-hidden="true"
+                          className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.9rem] ${PASTILLE[nature.ton]}`}
+                        >
+                          {nature.symbole}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[0.9rem]">
+                            <span className="font-mono text-[0.8rem] text-brand">{m.produit_reference}</span>{" "}
+                            {m.produit_nom}
+                          </p>
+                          <p className="truncate text-[0.82rem] text-ink-faint">
+                            {nature.libelle}
+                            {annule && " (annulée)"} · {formaterDate(m.date_mouvement)}
+                            {m.client_nom && ` · ${m.client_nom}`}
+                            {m.fournisseur && ` · ${m.fournisseur}`}
+                          </p>
+                        </div>
+                        <span className={`font-display text-[1.05rem] font-semibold ${annule ? "line-through" : ""}`}>
+                          {formaterDelta(nature.delta)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Carte>
+          </Reveler>
+        </div>
+      </div>
     </>
   );
 }
